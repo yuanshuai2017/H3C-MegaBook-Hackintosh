@@ -18,6 +18,7 @@
 | **内存** | 32 GB LPDDR5X-8533（统一内存） | ✅ 正常 |
 | **内建屏幕** | 14" EDO OLED `EE00QBA62.A`（`0x148f:0x1428`，`2880×1800 @ 120/60 Hz` eDP DSC） | ✅ 识别为内建 `Color LCD`，支持 120/60 Hz LRR 切换与全档位 Retina HiDPI |
 | **电池与电源** | `VirtualSMC` + `SMCBatteryManager` + `ECEnabler` | ✅ 电量/充放电状态正常 |
+| **板载音频** | Intel Lunar Lake-M (`8086:a828`) + Realtek ALC897（四扬声器 `0x14+0x15` + 内置麦 `0x12`，无 3.5mm 口） | ✅ 定制 `AppleALC.kext`（原生 `0xA828` + Layout `25`）+ `SimpleHDA.kext` + `alctcsel=1`，四扬声器与内置麦正常（见 [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)） |
 | **键盘** | `VoodooPS2Controller` | ✅ 正常 |
 | **触控板** | `VoodooI2C` + `VoodooI2CHID` | ⚠️ 基础指针可用；多指手势与按压组合待修（外接鼠标正常） |
 | **USB / 拓展坞** | `USBToolBox` + `UTBMap` | ✅ 正常 |
@@ -33,6 +34,7 @@
 
 - **驱动源码仓库**：[`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) — 分支 **`lnl-130v`**（当前基线 `fc22b0b`）
 - **开发历程与提交详解**：见 [`docs/DRIVER_DEV_LOG.md`](docs/DRIVER_DEV_LOG.md)
+- **板载声卡定制说明**：见 [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)（补丁源码分支：[`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC) `h3c-megabook14-lnl`）
 - **性能实测与瓶颈分析**：见 [`docs/PERFORMANCE_ANALYSIS.md`](docs/PERFORMANCE_ANALYSIS.md)
 - **下一阶段开发交接**：见 [`docs/HANDOFF-lnl-perf-and-m4.md`](docs/HANDOFF-lnl-perf-and-m4.md)
 

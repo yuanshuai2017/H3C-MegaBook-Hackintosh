@@ -1,0 +1,45 @@
+From ec7bec704e2e85928bec5411e1f256aebd0d7f9c Mon Sep 17 00:00:00 2001
+From: yuanshuai2017 <yuanshuai2017@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 03:42:39 +0800
+Subject: [PATCH 1/2] Add Intel Lunar Lake-M (0xA828) PCH HD Audio controller
+
+---
+ Resources/Controllers.plist | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/Resources/Controllers.plist b/Resources/Controllers.plist
+index 1b10d66..c578f0e 100644
+--- a/Resources/Controllers.plist
++++ b/Resources/Controllers.plist
+@@ -1489,5 +1489,28 @@
+ 		<key>Vendor</key>
+ 		<string>Intel</string>
+ 	</dict>
++	<dict>
++		<key>Device</key>
++		<integer>43048</integer>
++		<key>Name</key>
++		<string>Lunar Lake-M (0xA828) PCH HD Audio</string>
++		<key>Patches</key>
++		<array>
++			<dict>
++				<key>Count</key>
++				<integer>1</integer>
++				<key>Find</key>
++				<data>DgAAvgIAAABIid8=</data>
++				<key>MinKernel</key>
++				<integer>17</integer>
++				<key>Name</key>
++				<string>AppleHDAController</string>
++				<key>Replace</key>
++				<data>DgAAuHCdAADrBpA=</data>
++			</dict>
++		</array>
++		<key>Vendor</key>
++		<string>Intel</string>
++	</dict>
+ </array>
+ </plist>
+-- 
+2.50.1 (Apple Git-155)
+
