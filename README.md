@@ -12,7 +12,7 @@
 
 | 部件 | 规格 | 当前状态 |
 |---|---|---|
-| **机型与引导** | H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`） | ✅ rEFInd 0.14.2 + OpenCore 双系统正常启动 macOS 26.7.3 Tahoe |
+| **机型与引导** | H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`） | ✅ OpenCore 正常启动 macOS 26.7.3 Tahoe |
 | **CPU** | Intel Core Ultra 5 228V（Lunar Lake `0xBD`，4P Lion Cove + 4 LP-E Skymont） | ✅ 自适配 `HybridPM.kext` v0.1.7（解除 XCPM 锁频，P 核峰值 4.03 GHz，支持 RAPL/PL4 诊断） |
 | **核显 (Primary GT)** | Intel Arc 130V（`8086:64a0`，Xe2_LPG `20.04`） | ✅ `IntelXe.kext` v0.1.7 + `NVMTLDriver`（GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + `nvmtl_privpark`）；Edge MotionMark 1.3.1 得分 **`1335.81 @ 90fps`**，零 `CAT/fault/ban/TDR` |
 | **视频硬解/硬编 (Media GT)** | Xe2_LPM `20.00 rev 4`（VCS0 + HuC `9.4.13` + GSC `cv104.1.0`） | ✅ H.264 / HEVC / AV1 / VP9 全格式 VideoToolbox 硬解 + HEVC VBR 硬编（实测 **`108.8 fps`**，1200 MHz 满频解锁）；纯 CLI `ffmpeg` 需预加载 `libmtl_preload.dylib` |
@@ -49,7 +49,7 @@
 
 ```text
 H3C-MegaBook-Hackintosh/
-├── EFI/                      # 实机验证可启动 EFI（rEFInd + OpenCore，SMBIOS 已脱敏）
+├── EFI/                      # 实机验证可启动 OpenCore EFI（SMBIOS 已脱敏）
 ├── kexts-and-tools/          # /Library/Extensions 与 /Library/GPUBundles 套件、无线蓝牙归档、HAL 安装包与诊断工具
 ├── scripts/                  # macOS 安装、诊断与日志采集脚本（含 scripts/arc130v/ 完整构建/安装/验收套件）
 └── docs/                     # 各硬件线专题文档、路线图、性能报告、交接文档与源码补丁
