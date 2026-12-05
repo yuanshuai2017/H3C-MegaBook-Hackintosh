@@ -1,0 +1,173 @@
+# Intel Arc 130V（Lunar Lake `8086:64a0`）驱动项目状态汇总
+
+> **更新日期**：2026-12-06  
+> **目标硬件**：H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`）· Intel Core Ultra 5 228V（Lunar Lake `model 0xBD`，4P + 4 LP-E，32 GB LPDDR5X-8533）· Intel Arc 130V（Xe2_LPG Graphics `20.04` / Media `20.00 rev 4` / Display `20.00`）· 14" EDO OLED `2880×1800 @ 120/60 Hz`（eDP DSC，`10..507 nits`）  
+> **目标系统**：macOS 26.7.3 Tahoe（`Darwin 25.6.0`），SMBIOS `MacBookPro16,2`  
+> **驱动子仓**：`https://github.com/yuanshuai2017/intel-gpu-macos-driver`（分支 `lnl-130v`，仅推送 `origin`，禁止推送 `upstream`）
+
+---
+
+## 1. 当前进度与状态摘要
+
+- **最新 Commit**：`5df05d1`（`origin/lnl-130v`，GitHub Actions 全绿：Run `47553714243`）
+- **核心版本**：`IntelXe.kext` `0.1.7`（`5ca1c0c`）· `IntelXeFB.kext` `0.1.7`（`f5b36c0`）· `HybridPM.kext` `0.1.7` · `NVMTLDriver`（`3d5bd1f`）
+- **核心状态总览**：**桌面 Metal 硬件加速、2.8K 120Hz OLED 显示与亮度、视频全格式硬解/硬编、跨进程合成稳定性均已达成日常可用（零 `CAT/fault/ban/TDR` 报错）**
+
+### 已完成并实机冷启验证的功能
+| 模块 | 状态 | 关键提交与实测指标 |
+| --- | --- | --- |
+| Primary GT 20.04 + Metal 桌面合成 | ✅ 稳定 | GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + Tile4 + `svpark`；Edge MotionMark 1.3.1 得分 **`1335.81 @ 90fps`**（±1.92%）；`CAT/fault/ban/TDR = 0` |
+| Media GT 20.00（硬解 + 硬编 + 1200 MHz） | ✅ 稳定 | `6ba08a3` + `4fed5ca` + `5ca1c0c`：VCS0 + HuC `9.4.13` + GSC `cv104.1.0` 冷启自加载，GSCCS0 + PXP 4.3 认证通过；解锁 1200 MHz 满频与 `vcs_flush_ccs=7`；HEVC VBR 硬编+硬解实测 **`108.8 fps`**；H.264 / HEVC / AV1 / VP9 硬解全支持，Edge B 站 4K60 无花点 |
+| OLED 2.8K 120Hz 显示与背光 | ✅ 稳定 | `f5b36c0`：`2880×1800 @ 120/60 Hz` HiDPI、硬件光标、10-bit Gamma、VRR/LRR、DPMS 息屏唤醒 100% 通过；纯整数 65 点 **`x^2.2` 感知背光曲线**（`debug.intelxefb_bl_gamma=1`，跳过冗余 AUX 写入，2082 项单测通过） |
+| 跨进程多窗口防闪屏 | ✅ 稳定 | `dcb1d2a`：`nvmtl_isync_list` 64 槽内联 + 动态扩容，根治 `surfvram=2` 下切换窗口时 Electron/Chromium（Antigravity/QQ/网易云）背景层闪屏 |
+| 启动台 & Dock 动画流畅度优化 | ✅ 稳定 | `3d5bd1f`：`nvmtl_fo_partition` 轴对齐四边形快路径 + 16-tri SSE2 超包围盒（`quad128` 6.7× / `grid16x8` 10.1× / 曲面网格 2.4× 提速）；`nvmtl_privpark` 支持 `1..16` 级 mipmap 私有渲染目标复用，消除 Tahoe 毛玻璃每帧 BO/CCS/TLB 抖动 |
+| CPU 混合核电源管理 | ✅ 稳定 | `HybridPM.kext`（`0xBD` Lunar Lake P+LP-E 核支持）+ `idlehalt=0` |
+| GitHub Actions CI | ✅ 全绿 | `7c270b3` + `5df05d1`：锁定 `linux-firmware 20261019`、自动拉取 LNL GuC/HuC/GSC、跑全套 9 组宿主机单测与 `devices.py`、自动打包 `IntelXe.kext.zip` + `IntelXeFB.kext.zip` |
+
+### 已知问题与限制
+1. **整机 S3 睡眠唤醒（未完成，计划独立推进）**：
+   - `pmset displaysleepnow` 息屏唤醒 **100% 正常**（`507 nits` 亮度、VCS0、Metal 均完好）。
+   - 本机固件启用 Intel Modern Standby S0ix（`INT33A1 / PNP0D80`，BIOS 无 S3 开关）；另外 `IntelXe::gpuResume()` 尚有两个已知 LNL 缺口（`IntelXe.cpp:2467` 写了 BMG 专属 `Wa_16023588340`、`IntelXe.cpp:2479` 未重载 GSC/HuC 与 1200 MHz 频限）。
+2. **Safari / WebKit 硬解与 Metal 加速（待做，可选 SSV 安装）**：
+   - `com.apple.WebKit.GPU` 沙盒拒绝加载 `/Library/GPUBundles` 下的 Metal 插件，导致 Safari 回退软件渲染/软解；本机 5 项 SSV 前置条件已全部满足，如需打通需用 `user/tools/ssv-install.sh` 封入系统卷并建 `/Library/GPUBundles/nvmtl/intelxedec-webkit`。
+3. **命令行 `ffmpeg` / VideoProc 首次 VideoToolbox 探测**：
+   - 因 macOS 15/26 限制第三方 `/Library/Video/Plug-Ins` 签名，编解码器在 `NVMTLDriver` 加载时动态注册；纯 CLI 进程首帧需预加载 `libmtl_preload.dylib` 提前触发 `MTLCreateSystemDefaultDevice()`（GUI 应用如 OBS/Edge/QuickTime/IINA 无此问题）。
+4. **外接显示器（Type-C DP / HDMI）与省电状态机（DMC / DC / PSR / Media C6）**：尚未实现。
+5. **共享 IOSurface Flat-CCS 压缩**：当前已开共享 Tile4（未压缩）；开启跨进程 Flat-CCS 压缩需重编 Mesa ANV（`libvulkan_intel.dylib`）。
+
+### 下一步计划
+1. 独立专题攻关 **睡眠唤醒**（ACPI S3/S0ix 调研 + 修复 `IntelXe::gpuResume()` 的 LNL GSC/HuC/1200 MHz 重载与 Flat-CCS 休眠保存恢复）。
+2. 可选：按需执行 **Safari SSV 系统卷安装**（`ssv-install.sh` + `intelxedec-webkit`）。
+3. 中长期：**LNL DMC 固件 + DC/PSR/Media C6 省电**、**Type-C 外接显示（Xe2_LPD C10/C20 PHY）**、**跨进程共享 Tile4 + Flat-CCS**。
+
+---
+
+## 2. 待同步产物清单
+
+### A. 需放入总仓 `EFI/OC/Kexts/` 的内核驱动（OpenCore 注入）
+| 源产物完整绝对路径 | 总仓目标路径 | 说明 |
+| --- | --- | --- |
+| `/Users/yuanshuai/Desktop/intel-arc130v/out/IntelXe.kext` | `EFI/OC/Kexts/IntelXe.kext` | Primary GT 20.04 + Media GT 20.00（内嵌 LNL GuC `70.72.1` + HuC `9.4.13` + GSC `cv104.1.0`），`CFBundleVersion 0.1.7` |
+| `/Users/yuanshuai/Desktop/intel-arc130v/out/HybridPM.kext` | `EFI/OC/Kexts/HybridPM.kext` | Lunar Lake (`0xBD`) 混合核电源管理驱动，`CFBundleVersion 0.1.7`（依赖 `Lilu.kext`） |
+
+> **重要**：`IntelXeFB.kext`、`NMXAccel.kext`、`NMXAGDC.kext` **不可放进 OpenCore `EFI/OC/Kexts/`**，必须安装到 macOS 系统的 `/Library/Extensions/` 并重建 AuxKC（见下表）。
+
+### B. 需放入总仓 `kexts-and-tools/` 的系统卷 / 用户态图形套件
+| 源产物完整绝对路径 | 总仓目标路径 | 实机安装位置与说明 |
+| --- | --- | --- |
+| `/Users/yuanshuai/Desktop/intel-arc130v/out/IntelXeFB.kext` | `kexts-and-tools/IntelXeFB.kext` | 装至 `/Library/Extensions/IntelXeFB.kext` + `kmutil install --update-all --force`（OLED 2.8K 120Hz、硬光标、`x^2.2` 背光） |
+| `/Library/Extensions/NMXAccel.kext` | `kexts-and-tools/NMXAccel.kext` | 装至 `/Library/Extensions/NMXAccel.kext`（IOAccelerator 桥接驱动，来自 `install_lnl_ui.sh` 套件） |
+| `/Library/Extensions/NMXAGDC.kext` | `kexts-and-tools/NMXAGDC.kext` | 装至 `/Library/Extensions/NMXAGDC.kext`（AGDC 桥接驱动，来自 `install_lnl_ui.sh` 套件） |
+| `/Users/yuanshuai/Desktop/intel-arc130v/out/NVMTLDriver` | `kexts-and-tools/NVMTLDriverLib.bundle/Contents/MacOS/NVMTLDriver` | 装至 `/Library/GPUBundles/NVMTLDriverLib.bundle/Contents/MacOS/NVMTLDriver`（含 `3d5bd1f` 动画优化与 `dcb1d2a` 闪屏修复，需 `codesign -f -s -` 签名） |
+| `/Library/GPUBundles/NVMTLDriverLib.bundle` | `kexts-and-tools/NVMTLDriverLib.bundle` | 完整 Metal 插件包参考（同步时注意排除内部 `*.bak.*` 备份文件，且替换 `NVMTLDriver` 为 `out/NVMTLDriver`） |
+| `/Library/GPUBundles/nvmtl/libvulkan_intel.dylib` | `kexts-and-tools/nvmtl/libvulkan_intel.dylib` | 装至 `/Library/GPUBundles/nvmtl/`（Mesa ANV Xe2 Vulkan 驱动） |
+| `/Library/GPUBundles/nvmtl/intel_icd.json` | `kexts-and-tools/nvmtl/intel_icd.json` | 装至 `/Library/GPUBundles/nvmtl/`（Vulkan ICD 配置） |
+| `/Library/GPUBundles/nvmtl/libintelxeav1dec.dylib` | `kexts-and-tools/nvmtl/libintelxeav1dec.dylib` | 装至 `/Library/GPUBundles/nvmtl/`（VideoToolbox H.264/HEVC/AV1/VP9 硬解插件） |
+| `/Library/GPUBundles/nvmtl/libintelxevenc.dylib` | `kexts-and-tools/nvmtl/libintelxevenc.dylib` | 装至 `/Library/GPUBundles/nvmtl/`（VideoToolbox H.264/HEVC/AV1 硬编插件） |
+| `/Library/GPUBundles/nvmtl/libavcodec.63.dylib` | `kexts-and-tools/nvmtl/libavcodec.63.dylib` | 装至 `/Library/GPUBundles/nvmtl/`（编解码插件依赖库） |
+| `/Library/GPUBundles/nvmtl/libavutil.61.dylib` | `kexts-and-tools/nvmtl/libavutil.61.dylib` | 装至 `/Library/GPUBundles/nvmtl/`（编解码插件依赖库） |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/libmtl_preload.dylib` | `kexts-and-tools/libmtl_preload.dylib` | 可选：纯 CLI `ffmpeg` / VideoProc 预加载 Metal 用（`DYLD_INSERT_LIBRARIES`） |
+
+### C. 需放入总仓 `scripts/` 的构建、安装与诊断脚本
+| 源文件完整绝对路径 | 总仓目标路径 | 说明 |
+| --- | --- | --- |
+| `/Users/yuanshuai/Desktop/intel-arc130v/build_local.sh` | `scripts/arc130v/build_local.sh` | 本地一键跑 8 组宿主机单测 + `devices.py` + 编译全部 kext 与 `NVMTLDriver` |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/install_intelxe_oc.sh` | `scripts/arc130v/install_intelxe_oc.sh` | 安装 `IntelXe.kext` 到 `/Volumes/OC/EFI/OC/Kexts/` |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/rollback_intelxe_oc.sh` | `scripts/arc130v/rollback_intelxe_oc.sh` | 回滚 `/Volumes/OC/EFI/OC/Kexts/IntelXe.kext` |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/install_intelxefb.sh` | `scripts/arc130v/install_intelxefb.sh` | 安装 `IntelXeFB.kext` 到 `/Library/Extensions/` 并原子重建 AuxKC |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/rollback_intelxefb.sh` | `scripts/arc130v/rollback_intelxefb.sh` | 回滚 `/Library/Extensions/IntelXeFB.kext` 并重建 AuxKC |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/install_svpark_nvmtl.sh` | `scripts/arc130v/install_svpark_nvmtl.sh` | 原子替换 `/Library/GPUBundles/NVMTLDriverLib.bundle/Contents/MacOS/NVMTLDriver` 并重签 |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/rollback_svpark_nvmtl.sh` | `scripts/arc130v/rollback_svpark_nvmtl.sh` | 回滚 `NVMTLDriver` |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/install_lnl_ui.sh` | `scripts/arc130v/install_lnl_ui.sh` | 首次全量安装 LNL 图形/视频用户态套件 + AuxKC |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/uninstall_lnl_ui.sh` | `scripts/arc130v/uninstall_lnl_ui.sh` | 卸载 LNL 图形用户态套件 |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/hidpi_lnl.sh` | `scripts/arc130v/hidpi_lnl.sh` | 2880×1800 OLED HiDPI Override 配置脚本 |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/mtl_preload.m` | `scripts/arc130v/mtl_preload.m` | `libmtl_preload.dylib` 5 行源码 |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/test_lnl_media.sh` | `scripts/arc130v/test_lnl_media.sh` | Media GT 20.00 / HuC / GSC / VCS0 硬解硬编验收脚本 |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/test_ui_accel.sh` | `scripts/arc130v/test_ui_accel.sh` | Metal 桌面合成与渲染验收脚本 |
+
+---
+
+## 3. `EFI/OC/config.plist` 增量改动说明
+
+> 以下仅列出与 **Intel Arc 130V GPU / 显示 / 混合核电源管理** 相关的增量改动（实机验证基线：`/Volumes/OC/EFI/OC/config.plist`）。
+
+### 3.1 `NVRAM -> Add -> 7C436110-AB2A-4BBB-A880-FE41995C9F82`
+1. **`boot-args`**（Type: `String`）—— 必须包含以下参数：
+   ```text
+   idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2
+   ```
+   - 调试期建议保留：`-v debug=0x100 keepsyms=1`
+   - **严格禁止删除 `idlehalt=0`**（Lunar Lake 必需，否则随机卡死/异常）
+   - 完整实机值参考：`-v debug=0x100 keepsyms=1 idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2 itlwm_cc=CN`
+2. **`csr-active-config`**（Type: `Data`）：
+   - Hex：`03080000`（即 `0x0803`，允许未签名 AuxKC / `/Library/Extensions` 加载与调试）
+
+### 3.2 `NVRAM -> Delete -> 7C436110-AB2A-4BBB-A880-FE41995C9F82`
+- 确保包含（Type: `Array` of `String`）：
+  - `boot-args`
+  - `csr-active-config`
+
+### 3.3 `Misc -> Security`
+- `SecureBootModel`（Type: `String`）= `Disabled`（加载第三方 AuxKC `IntelXeFB.kext` / `NMXAccel.kext` / `NMXAGDC.kext` 必需）
+- `DmgLoading`（Type: `String`）= `Signed`
+
+### 3.4 `DeviceProperties -> Add`
+- **无** `PciRoot(0x0)/Pci(0x2,0x0)` 核显伪装属性（**禁止**为 Arc 130V 注入旧代 `AAPL,ig-platform-id` / `device-id` 仿冒，全部交由 `IntelXe.kext` 原生匹配 `8086:64a0`）。
+
+### 3.5 `Kernel -> Add`（新增/修改与加载顺序要求）
+1. **禁用 `WhateverGreen.kext`**（`Enabled = false`，避免与 `IntelXe.kext` / `IntelXeFB.kext` 冲突）。
+2. **新增 `HybridPM.kext`**（必须排在 `Lilu.kext` 之后；当前实机索引 `[3]`，`Lilu.kext` 为 `[0]`）：
+   ```xml
+   <dict>
+     <key>Arch</key><string>Any</string>
+     <key>BundlePath</key><string>HybridPM.kext</string>
+     <key>Comment</key><string>HybridPM LNL 0xBD</string>
+     <key>Enabled</key><true/>
+     <key>ExecutablePath</key><string>Contents/MacOS/HybridPM</string>
+     <key>MaxKernel</key><string></string>
+     <key>MinKernel</key><string></string>
+     <key>PlistPath</key><string>Contents/Info.plist</string>
+   </dict>
+   ```
+3. **新增 `IntelXe.kext`**（纯 IOKit kext，不依赖 `Lilu`，放在基础驱动如 `VirtualSMC`/`USB` 之后即可；当前实机索引 `[20]`）：
+   ```xml
+   <dict>
+     <key>Arch</key><string>Any</string>
+     <key>BundlePath</key><string>IntelXe.kext</string>
+     <key>Comment</key><string>IntelXe.kext LNL 8086:64a0 (-intelxe_allow_lnl)</string>
+     <key>Enabled</key><true/>
+     <key>ExecutablePath</key><string>Contents/MacOS/IntelXe</string>
+     <key>MaxKernel</key><string></string>
+     <key>MinKernel</key><string></string>
+     <key>PlistPath</key><string>Contents/Info.plist</string>
+   </dict>
+   ```
+4. **不要加入 `IntelXeFB.kext` / `NMXAccel.kext` / `NMXAGDC.kext` 到 `Kernel -> Add`**（它们由 `/Library/Extensions/` AuxKC 加载）。
+
+### 3.6 `Kernel -> Quirks`（关键必选项确认）
+- `AppleXcpmCfgLock` = `true`
+- `DisableIoMapper` = `true`（禁用 VT-d DMAR，IntelXe DMA/GGTT 必需）
+- `DisableLinkeditJettison` = `true`
+- `LapicKernelPanic` = `true`
+- `PowerTimeoutKernelPanic` = `true`
+- `ProvideCurrentCpuInfo` = `true`（Lunar Lake 核心拓扑识别必需）
+
+---
+
+## 4. 文档与补丁路径
+
+### 同步到总仓 `docs/` 的说明文档与技术报告
+| 文件完整绝对路径 | 建议总仓目标路径 | 内容说明 |
+| --- | --- | --- |
+| `/Users/yuanshuai/Desktop/intel-arc130v/STATUS.md` | `docs/arc130v/STATUS.md` | 本汇总文件（以后每次新进展直接覆盖更新） |
+| `/Users/yuanshuai/Desktop/intel-arc130v/docs/PLAN.md` | `docs/arc130v/PLAN.md` | 完整技术路线、硬件实测表、进度与待做清单（最新更新 2026-12-06） |
+| `/Users/yuanshuai/Desktop/intel-arc130v/docs/HEADLESS_DEBUG_SETUP.md` | `docs/arc130v/HEADLESS_DEBUG_SETUP.md` | 无头/早期调试与日志采集配置说明 |
+| `/Users/yuanshuai/Desktop/intel-arc130v/docs/handoffs/REPORT-lnl-gpu-freq-and-throttle.md` | `docs/arc130v/REPORT-lnl-gpu-freq-and-throttle.md` | LNL GPU 频率、功耗墙（PL1/PL4）与降频分析报告 |
+| `/Users/yuanshuai/Desktop/intel-arc130v/docs/handoffs/HANDOFF-lnl-macos-next.md` | `docs/arc130v/HANDOFF-lnl-macos-next.md` | LNL macOS 阶段性交接文档 |
+| `/Users/yuanshuai/Desktop/intel-arc130v/docs/handoffs/HANDOFF-lnl-perf-and-m4.md` | `docs/arc130v/HANDOFF-lnl-perf-and-m4.md` | 性能调优与 Flat-CCS（M4）实现记录 |
+
+### 源码与补丁参考路径（按需查阅，不建议整仓拷贝进总仓）
+- 驱动开发子仓（`origin/lnl-130v` @ `5df05d1`）：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver`
+- GitHub Actions CI 工作流：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver/.github/workflows/build-kext.yml`
+- 本地 EFI 干净备份快照：`/Users/yuanshuai/Desktop/intel-arc130v/backups/oc-snapshot-20261205`
+- 关键回滚备份目录：`/Users/yuanshuai/Desktop/intel-arc130v/backups`（含 `IntelXeFB.kext.bak.pre_hwcursor`、`IntelXeFB.kext.bak.pre_blgamma`）与 `/Library/GPUBundles/NVMTLDriverLib.bundle/Contents/MacOS/NVMTLDriver.bak.pre_anim`

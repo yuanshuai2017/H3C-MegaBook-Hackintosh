@@ -1,0 +1,162 @@
+diff --git a/AirportItlwm/WCL/WCL.cpp b/AirportItlwm/WCL/WCL.cpp
+index ec9f09e..672e364 100644
+--- a/AirportItlwm/WCL/WCL.cpp
++++ b/AirportItlwm/WCL/WCL.cpp
+@@ -518,20 +518,34 @@ IOReturn AirportItlwmSkywalkInterface::beginWCLScan(apple80211ScanRequest *reque
+         return kIOReturnBadArgument;
+     }
+ #if __IO80211_TARGET == __MAC_26_0
+-    // Instant Hotspot supplies one name plus a wildcard in the native SSID list.
++    // Extract all directed/wildcard SSIDs from Tahoe's native scan SSID list
++    // (used by both AutoJoin hidden-network scans and Instant Hotspot).
+     const auto raw = reinterpret_cast<const uint8_t *>(request);
+-    if (!scan.ssidLength && AirportWCL::read32(raw + 0x1318) == 2) {
+-        constexpr size_t kFirstLength = 0x1320;
+-        constexpr size_t kEntrySize = 0x38;
+-        const uint8_t *target = raw + kFirstLength;
+-        if (!AirportWCL::read32(target))
+-            target += kEntrySize;
+-        const uint32_t length = AirportWCL::read32(target);
+-        if (length > sizeof(scan.ssid))
+-            return kIOReturnBadArgument;
+-        scan.ssidLength = length;
+-        memcpy(scan.ssid, target + sizeof(length), length);
+-        XYLog("%s: native SSID list target length %u\n", __FUNCTION__, length);
++    const uint32_t listCount = AirportWCL::read32(raw + 0x1318);
++    constexpr size_t kFirstLength = 0x1320;
++    constexpr size_t kEntrySize = 0x38;
++    constexpr uint32_t kMaxListCount = 10; // (0x1550 - 0x1320) / 0x38
++    if (listCount >= 1 && listCount <= kMaxListCount) {
++        uint8_t outCount = 0;
++        for (uint32_t i = 0; i < listCount; ++i) {
++            const uint8_t *entry = raw + kFirstLength + size_t(i) * kEntrySize;
++            const uint32_t length = AirportWCL::read32(entry);
++            if (length > sizeof(scan.ssid))
++                continue;
++            scan.ssidListLength[outCount] = static_cast<uint8_t>(length);
++            if (length > 0) {
++                memcpy(scan.ssidList[outCount], entry + sizeof(length), length);
++                if (!scan.ssidLength) {
++                    scan.ssidLength = length;
++                    memcpy(scan.ssid, entry + sizeof(length), length);
++                }
++            }
++            ++outCount;
++        }
++        scan.ssidListCount = outCount;
++        if (outCount > 0)
++            XYLog("%s: native SSID list count=%u extracted=%u firstLen=%u\n",
++                  __FUNCTION__, listCount, outCount, scan.ssidLength);
+     }
+ #endif
+     return startWCLScan(scan);
+@@ -638,6 +652,9 @@ IOReturn AirportItlwmSkywalkInterface::programWCLScan()
+     ic->ic_wcl_scan_active = scan.type != 2;
+     ic->ic_wcl_scan_ssid_length = scan.type == 2 ? 0 : scan.ssidLength;
+     memcpy(ic->ic_wcl_scan_ssid, scan.ssid, sizeof(scan.ssid));
++    ic->ic_wcl_scan_ssid_list_count = scan.type == 2 ? 0 : scan.ssidListCount;
++    memcpy(ic->ic_wcl_scan_ssid_list_len, scan.ssidListLength, sizeof(scan.ssidListLength));
++    memcpy(ic->ic_wcl_scan_ssid_list, scan.ssidList, sizeof(scan.ssidList));
+     ic->ic_wcl_scan_restricted = restricted;
+     memcpy(ic->ic_wcl_scan_channels, mappedChannels, sizeof(mappedChannels));
+     memcpy(ic->ic_wcl_scan_channels6GHz, mappedChannels6GHz, sizeof(mappedChannels6GHz));
+diff --git a/AirportItlwm/WCL/WCL.hpp b/AirportItlwm/WCL/WCL.hpp
+index 00d6fbf..f25009b 100644
+--- a/AirportItlwm/WCL/WCL.hpp
++++ b/AirportItlwm/WCL/WCL.hpp
+@@ -440,6 +440,9 @@ struct ScanRequest {
+     uint32_t type;
+     uint8_t ssid[32];
+     uint32_t ssidLength;
++    uint8_t ssidList[10][32];
++    uint8_t ssidListLength[10];
++    uint8_t ssidListCount;
+     uint8_t bssid[6];
+     uint32_t channelCount;
+     uint8_t channels[32];
+diff --git a/itl80211/openbsd/net80211/ieee80211_var.h b/itl80211/openbsd/net80211/ieee80211_var.h
+index afc362d..3baeef5 100644
+--- a/itl80211/openbsd/net80211/ieee80211_var.h
++++ b/itl80211/openbsd/net80211/ieee80211_var.h
+@@ -616,6 +616,9 @@ struct ieee80211com {
+     bool ic_wcl_scan_active;
+     uint8_t ic_wcl_scan_ssid_length;
+     uint8_t ic_wcl_scan_ssid[32];
++    uint8_t ic_wcl_scan_ssid_list_count;
++    uint8_t ic_wcl_scan_ssid_list_len[10];
++    uint8_t ic_wcl_scan_ssid_list[10][32];
+     bool ic_wcl_scan_restricted;
+     uint8_t ic_wcl_scan_channels[32];
+     uint8_t ic_wcl_scan_channels6GHz[32];
+diff --git a/itlwm/hal_iwx/ItlIwx.cpp b/itlwm/hal_iwx/ItlIwx.cpp
+index cadf8b5..c38c1ce 100644
+--- a/itlwm/hal_iwx/ItlIwx.cpp
++++ b/itlwm/hal_iwx/ItlIwx.cpp
+@@ -20647,6 +20647,7 @@ iwx_stop(struct _ifnet *ifp)
+     ic->ic_wcl_scan_requested = false;
+     ic->ic_wcl_scan_active = ic->ic_wcl_scan_restart = false;
+     ic->ic_wcl_scan_ssid_length = 0;
++    ic->ic_wcl_scan_ssid_list_count = 0;
+     if (ic->ic_event_handler)
+         ic->ic_event_handler(ic, IEEE80211_EVT_DRIVER_STOPPED, NULL);
+ #endif
+diff --git a/itlwm/hal_iwx/ItlIwxApi86.cpp b/itlwm/hal_iwx/ItlIwxApi86.cpp
+index 6d21fa7..80825cb 100644
+--- a/itlwm/hal_iwx/ItlIwxApi86.cpp
++++ b/itlwm/hal_iwx/ItlIwxApi86.cpp
+@@ -116,12 +116,17 @@ iwx_umac_scan_v17(struct iwx_softc *sc, int bgscan)
+     int scanSSIDLength = ic->ic_des_esslen;
+     const uint8_t *scanSSID = ic->ic_des_essid;
+     bool scanActive = scanSSIDLength != 0 && !bgscan;
++    uint8_t directCount = 1;
+ #ifdef AIRPORT_WCL
+     scanActive = AirportWCL::scanUsesProbes(ic->ic_wcl_scan_requested,
+         ic->ic_wcl_scan_active);
+     if (ic->ic_wcl_scan_requested) {
+         scanSSIDLength = ic->ic_wcl_scan_ssid_length;
+         scanSSID = ic->ic_wcl_scan_ssid;
++        if (ic->ic_wcl_scan_ssid_list_count > 0) {
++            directCount = MIN(ic->ic_wcl_scan_ssid_list_count,
++                              (uint8_t)IWX_PROBE_OPTION_MAX);
++        }
+     }
+ #endif
+     int err = 0, async = bgscan;
+@@ -337,7 +342,7 @@ iwx_umac_scan_v17(struct iwx_softc *sc, int bgscan)
+ #else
+             if (scanActive && !bgscan)
+ #endif
+-                channelFlags |= 1;
++                channelFlags |= (directCount > 1) ? ((1U << directCount) - 1U) : 1U;
+         }
+         channel->flags = htole32(channelFlags);
+         channel->channel_num = channelNumber;
+@@ -364,10 +369,24 @@ iwx_umac_scan_v17(struct iwx_softc *sc, int bgscan)
+         return 0;
+     }
+     if (scanActive && hasLegacyChannel) {
+-        req->scan_params.probe_params.direct_scan[0].id = IEEE80211_ELEMID_SSID;
+-        req->scan_params.probe_params.direct_scan[0].len = scanSSIDLength;
+-        memcpy(req->scan_params.probe_params.direct_scan[0].ssid, scanSSID,
+-               scanSSIDLength);
++#ifdef AIRPORT_WCL
++        if (ic->ic_wcl_scan_requested && ic->ic_wcl_scan_ssid_list_count > 0) {
++            for (uint8_t si = 0; si < directCount; ++si) {
++                uint8_t slen = MIN(ic->ic_wcl_scan_ssid_list_len[si], (uint8_t)32);
++                req->scan_params.probe_params.direct_scan[si].id = IEEE80211_ELEMID_SSID;
++                req->scan_params.probe_params.direct_scan[si].len = slen;
++                if (slen > 0)
++                    memcpy(req->scan_params.probe_params.direct_scan[si].ssid,
++                           ic->ic_wcl_scan_ssid_list[si], slen);
++            }
++        } else
++#endif
++        {
++            req->scan_params.probe_params.direct_scan[0].id = IEEE80211_ELEMID_SSID;
++            req->scan_params.probe_params.direct_scan[0].len = scanSSIDLength;
++            memcpy(req->scan_params.probe_params.direct_scan[0].ssid, scanSSID,
++                   scanSSIDLength);
++        }
+     }
+     cp->n_aps_override[0] = IWX_SCAN_ADWELL_N_APS_GO_FRIENDLY;
+     cp->n_aps_override[1] = IWX_SCAN_ADWELL_N_APS_SOCIAL_CHS;

@@ -1,26 +1,29 @@
 # Kexts & Diagnostic Tools (`kexts-and-tools/`)
 
-本目录存放需要安装到 macOS `/Library/Extensions` 的轻量级图形栈 kext（已针对 Lunar Lake Arc 130V 编译并实机验证）以及用户态测试工具：
+本目录存放需要安装到 macOS `/Library/Extensions` 与 `/Library/GPUBundles` 的驱动/运行库、原始无线蓝牙归档包以及用户态诊断工具：
 
 ## 1. 已包含的文件
 
-| 路径 | 来源 Commit (`lnl-130v`) | 说明 |
+| 路径 | 来源 / 版本 | 说明 |
 |---|---|---|
-| `Library/Extensions/IntelXeFB.kext` | `fcc0401` (v4) | Xe2_LPD AUX A (`0x16fa10`) + PICA (`0x16fe04`) EDID、DSC 120/60 Hz LRR、内建 `Color LCD`、HiDPI、零拷贝翻页、10-bit Pipe Gamma |
-| `Library/Extensions/NMXAccel.kext` | `9a1dd10` (v2) | Lunar Lake `8086:64a0` 匹配、统一内存 16 GB 显存、硬件翻页与 Gamma |
-| `Library/Extensions/NMXAGDC.kext` | `9a1dd10` (v2) | AGDC 桥接与 Pipe Gamma |
-| `tools/hpmstat` | `fc22b0b` | `HybridPM` 实时功耗（W）、PL1/PL2、每核 GHz 与 HWP 请求查看器 |
-| `tools/list_modes` | `fcc0401` | CoreDisplay / WindowServer 全部分辨率与刷新率枚举工具 |
-| `tools/mtl_props` / `mtl_smoke` / `mtl_cube_read` | `9a1dd10` | Metal 3 属性、计算着色器与渲染像素回读验证工具 |
+| `Library/Extensions/IntelXeFB.kext` | `lnl-130v @ 5df05d1` (`v0.1.7`) | Xe2_LPD Display `20.00`：eDP DSC 120/60 Hz LRR、HiDPI、硬件光标、`x^2.2` 整数背光曲线、10-bit Pipe Gamma |
+| `Library/Extensions/NMXAccel.kext` | `lnl-130v` | Lunar Lake `8086:64a0` IOAccelerator 桥接、统一内存 16 GB 显存、硬件翻页 |
+| `Library/Extensions/NMXAGDC.kext` | `lnl-130v` | AGDC 桥接与 Pipe Gamma |
+| `Library/GPUBundles/NVMTLDriverLib.bundle` | `lnl-130v @ 5df05d1` | Metal 用户态插件与 `NVMTLDriver`（含 `3d5bd1f` 动画优化与 `dcb1d2a` 闪屏修复；**已排除超过 100 MB 的 `libLLVM.dylib`**） |
+| `Library/GPUBundles/nvmtl/` | `lnl-130v` | Mesa ANV Vulkan (`libvulkan_intel.dylib`, `intel_icd.json`) 及 VideoToolbox 硬解/硬编插件 (`libintelxeav1dec.dylib`, `libintelxevenc.dylib`, `libavcodec.63.dylib`, `libavutil.61.dylib`) |
+| `SimpleHDA-HAL-1.0.2.pkg` | `SimpleHDA v1.0.2` | macOS 26 Tahoe CoreAudio HAL 音频恢复安装包 |
+| `BlueToolFixup-2.7.5-Release.zip` | `Eric-BlueToolFixup v2.7.5` | BE200 / AirPods FastConnect 蓝牙协议栈修复归档 |
+| `IntelBluetooth-v2.4.0.zip` | `OpenIntelWireless v2.4.0` | `IntelBluetoothFirmware` + `IntelBTPatcher` 原始归档 |
+| `tools/hpmstat` | `lnl-130v` | `HybridPM` 实时功耗（W）、PL1/PL2、每核 GHz 与 HWP 请求查看器 |
+| `tools/list_modes` | `lnl-130v` | CoreDisplay / WindowServer 全部分辨率与刷新率枚举工具 |
+| `tools/mtl_props` / `mtl_smoke` / `mtl_cube_read` | `lnl-130v` | Metal 3 属性、计算着色器与渲染像素回读验证工具 |
+| `tools/libmtl_preload.dylib` | `lnl-130v` | 可选：纯 CLI `ffmpeg` / VideoProc 预加载 Metal 用（`DYLD_INSERT_LIBRARIES`） |
+| `tools/ptp_probe` / `ptp_probe.c` | `VoodooUSBPTP v1.1.0` | 用户态抓取 USB-PTP 多指与 Consumer HID 报文的诊断工具及源码 |
 
-*(注：`IntelXe.kext` (`9a1dd10`) 与 `HybridPM.kext` (`fc22b0b`) 已直接集成在根目录的 `EFI/OC/Kexts/` 中。)*
+*(注：`IntelXe.kext`、`HybridPM.kext`、`VoodooUSBPTP.kext`、`VoodooInput.kext`、`AppleALC.kext`、`SimpleHDA.kext`、`AirportItlwm-Tahoe-BE200.kext` 与蓝牙 kext 已直接集成在根目录 `EFI/OC/Kexts/` 中。)*
 
-## 2. 关于完整 `payload.tar`（用户态 Metal / Vulkan 库）
+## 2. 关于完整 `payload.tar` 与 `libLLVM.dylib`（> 100 MB）
 
-完整安装还需要以下用户态目录（放到 `/Library/GPUBundles/`）：
-- `Library/GPUBundles/NVMTLDriverLib.bundle`（内含 `NVMTLDriver` Release `-O2`、`libnvmtl_translate.dylib` 及约 **145 MB** 的 `libLLVM.dylib`）
-- `Library/GPUBundles/nvmtl/`（`libvulkan_intel.dylib` Mesa ANV、`intel_icd.json` 等）
-
-因 `libLLVM.dylib` 单文件超过 GitHub 100 MB 限制，不直接放入 Git 历史中。可通过以下任一方式获取：
-1. 从驱动仓库 [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)（`lnl-130v` 分支）按上游说明编译 `NVMTLDriverLib.bundle` 与 Mesa ANV；
-2. 将打包好的 `payload.tar` 作为本仓库的 **GitHub Release 附件**分发，配合 `scripts/install_lnl_ui.sh` 一键安装。
+`Library/GPUBundles/NVMTLDriverLib.bundle/Contents/MacOS/air-runtime/libLLVM.dylib` 体积约 **139 MB**，超过 GitHub 单文件 100 MB 限制，因此未直接提交至 Git 仓库。如需补齐该文件或制作完整 `payload.tar`：
+1. 从驱动仓库 [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)（`lnl-130v` 分支）按上游说明编译/获取 `air-runtime/libLLVM.dylib`；
+2. 将 `libLLVM.dylib` 放回 `NVMTLDriverLib.bundle/Contents/MacOS/air-runtime/libLLVM.dylib` 后重新 ad-hoc 签名并打包 `payload.tar`，配合 `scripts/arc130v/install_lnl_ui.sh`（或单独更新脚本 `install_svpark_nvmtl.sh` / `install_intelxefb.sh`）安装。

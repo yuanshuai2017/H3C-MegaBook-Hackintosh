@@ -1,0 +1,11 @@
+BlueToolFixup 2.7.5 Release
+Build marker: 2.7.5 (Release, x86_64, source 584c519)
+
+Install
+Replace BlueToolFixup.kext in your OpenCore EFI. Keep Lilu, IntelBluetoothFirmware and IntelBTPatcher. The Intel defaults enable the FastConnect A2DP workaround. You may remove -btlfxa2dpcheck if you already use it.
+
+Protocol and changes
+BlueToolFixup works around the FastConnect Read Clock check on matching bluetoothd builds. With the workaround enabled on the previous build, the user confirmed that AirPods playback and FL Studio output recovered on BE200 with macOS 26 (25G229). This 2.7.5 package has passed build and archive checks. Hardware validation of the new package is pending.
+
+Feedback
+Run Collect-EricWirelessDiagnostics.command before reproducing and select Bluetooth device discovery. Include the macOS build, Intel controller and AirPods model. Share reports containing system binaries privately.
