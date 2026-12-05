@@ -23,7 +23,10 @@
    - **强烈建议安装 [`SimpleHDA-HAL-1.0.2.pkg`](../kexts-and-tools/SimpleHDA-HAL-1.0.2.pkg)**（安装至 `/Library/Audio/Plug-Ins/SimpleHDA/AppleHDAHALPlugIn.bundle`）：可恢复原版 CoreAudio HAL 路径并消除通知/启流开头的爆音。
 2. **定制版 `AppleALC.kext`（v1.9.9，源码补丁见 [`audio/`](audio/) 与 [`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC) `h3c-megabook14-lnl` 分支）**：
    - **`Controllers.plist` 原生加入 Intel Lunar Lake-M (`0xA828`)**：补丁 `AppleHDAController` 将硬件 Device ID 映射至 `0x9D70`，无需在 `DeviceProperties` 中仿冒 `device-id`。
-   - **新增 `ALC897` Layout `25`（默认推荐，四扬声器 + 内置麦 + 零爆音）**：
+   - **新增 `ALC897` Layout `26`（默认推荐，四扬声器 + 原厂 APO EQ 调音 + 内置麦 + 零爆音）**：
+     - 在 Layout `25` 的基础上，通过 Windows 下 REW Stereo Mix 纯数字环回实测提取 H3C 原厂 APO（`h3cbookapo.dll` + `libTVSDXAudioFilter.dll`）频响曲线（左右声道一致性 `0.04 dB`），将 10 段参量均衡（1×二阶高通 `188.9 Hz` + 9×Peaking EQ，`50 Hz–18 kHz` 拟合误差 `RMSE = 0.185 dB`）+ `-8.0 dB` 前置衰减 + `DspSplineLimiter` 直接写进苹果原生内核 `SoftwareDSP`（`DspVolume` → `DspEqualization32` → `DspGainStage` → `DspSplineLimiter` → `Dsp2To4Splitter` → `Dsp4ChOutput`）；
+     - 无需任何第三方后台 EQ 软件（零常驻进程、零虚拟声卡延迟），开箱即得接近 Windows 原厂的饱满分频听感。
+   - **新增 `ALC897` Layout `25`（平直四扬声器 + 内置麦 + 零爆音）**：
      - 使用苹果原生 `SoftwareDSP`（`DspVolume` + `Dsp2To4Splitter` + `Dsp4ChOutput`），系统侧呈现为标准的 2 声道「内建扬声器」与「内建麦克风」，底层自动分发至 `0x02`（主扬声器 `Ch 1/2`）与 `0x03`（低音扬声器 `Ch 3/4`），全部 4 个扬声器同步发声且支持原生音量键控制；
      - 彻底移除不存在的 `0x1b` 3.5mm 耳机孔，避免悬空引脚误报耳机插入导致扬声器静音；
      - 内置 **`IdleTimeout = 0`**（对齐 Windows 原厂 `oem11.inf` `ConservationIdleTime=0 / PerformanceIdleTime=0` 策略），亮屏待机时跳过 30 秒空闲掉 `D3` 下电（避免唤醒爆音，0 后台进程、0 定时器开销），整机睡眠时仍正常调用 `setPowerStateToSleep()` 断电。
@@ -38,12 +41,13 @@
 | Key | Type | Value (Hex) | 说明 |
 | :--- | :--- | :--- | :--- |
 | `class-code` | `Data` | `00030400` | 将 `040100`（Intel SST/DSP 模式）伪装为标准 HDA `040300` 以便 `AppleHDAController` 匹配 |
-| `layout-id` | `Data` | `19000000` | `25`（四扬声器 + 内置麦）；如需切换单主扬声器保底可改为 `18000000`（`24`） |
+| `layout-id` | `Data` | `1a000000` | `26`（默认：四扬声器 + 原厂 APO EQ）；切换无 EQ 平直四扬声器改 `19000000`（`25`），单主扬声器保底改 `18000000`（`24`） |
 | `alctcsel` | `Data` | `01000000` | **关键**：将 PCI `0x44`（`TCSEL`）清为 `TC0` 启用 DMA snoop，根治 Lunar Lake 播放一顿一顿的停顿问题 |
 | `AFGLowPowerState` | `Data` | `01000000` | 配合 `IdleTimeout = 0` 保持 `0x01` 不停钟且绕开 `AFG=0` 开机无声问题（切勿设为 `00000000`） |
 
 ---
 
-## 4. 音质微调说明
+## 4. 音质调校说明
 
-Windows 下原厂音色由 `h3cbookapo.dll` + `libTVSDXAudioFilter.dll` + `H3C_OUTPUT_4CH.cfg` 私有 APO 引擎调校；macOS 下的 `layout 25` 为平直四扬声器输出，如需进一步贴近个人听感，可配合免费开源的 [eqMac](https://eqmac.app/) 做系统级 EQ 调校。
+- **默认 Layout `26`**：已将 Windows 下 H3C 原厂 APO 引擎（`h3cbookapo.dll` + `libTVSDXAudioFilter.dll` + `H3C_OUTPUT_4CH.cfg`）的实测传递函数直接烘焙进 `AppleHDA` 内核 `DspEqualization32` 链路中，并串联 `-8.0 dB` `DspGainStage` 与 `DspSplineLimiter` 防削波。
+- **自定义需求**：如需关闭内置 EQ 改用第三方软件（如 [eqMac](https://eqmac.app/)）自行调音，只需将 `DeviceProperties` 中的 `layout-id` 改为 `19000000`（Layout `25`）即可切换回纯净平直的四扬声器输出。

@@ -18,7 +18,7 @@
 | **内存** | 32 GB LPDDR5X-8533（统一内存） | ✅ 正常 |
 | **内建屏幕** | 14" EDO OLED `EE00QBA62.A`（`0x148f:0x1428`，`2880×1800 @ 120/60 Hz` eDP DSC） | ✅ 识别为内建 `Color LCD`，支持 120/60 Hz LRR 切换与全档位 Retina HiDPI |
 | **电池与电源** | `VirtualSMC` + `SMCBatteryManager` + `ECEnabler` | ✅ 电量/充放电状态正常 |
-| **板载音频** | Intel Lunar Lake-M (`8086:a828`) + Realtek ALC897（四扬声器 `0x14+0x15` + 内置麦 `0x12`，无 3.5mm 口） | ✅ 定制 `AppleALC.kext`（原生 `0xA828` + Layout `25`）+ `SimpleHDA.kext` + `alctcsel=1`，四扬声器与内置麦正常（见 [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)） |
+| **板载音频** | Intel Lunar Lake-M (`8086:a828`) + Realtek ALC897（四扬声器 `0x14+0x15` + 内置麦 `0x12`，无 3.5mm 口） | ✅ 定制 `AppleALC.kext`（原生 `0xA828` + Layout `26` 内置原厂 APO EQ / Layout `25` 平直）+ `SimpleHDA.kext` + `alctcsel=1`，四扬声器与内置麦正常（见 [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)） |
 | **键盘** | `VoodooPS2Controller` | ✅ 正常 |
 | **触控板** | `VoodooI2C` + `VoodooI2CHID` | ⚠️ 基础指针可用；多指手势与按压组合待修（外接鼠标正常） |
 | **USB / 拓展坞** | `USBToolBox` + `UTBMap` | ✅ 正常 |
