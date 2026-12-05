@@ -1,14 +1,20 @@
 # H3C MegaBook 14 Hackintosh (Intel Core Ultra 5 228V / Arc 130V Lunar Lake)
 
+**[中文](#中文) | [English](#english)**
+
+---
+
+<a id="中文"></a>
+
+## 中文
+
 > **macOS 26.7.3 Tahoe (`Darwin 25.6.0`)** on **H3C MegaBook 14 (`SU V2.0`, Insyde BIOS `V500R001B01D019`, Lunar Lake Xe2_LPG)** — 含自研/适配的 **Intel Arc 130V (`8086:64a0`) Metal 3 + Media GT 硬件编解码驱动**、**Xe2_LPD 2.8K 120Hz OLED 显示与 `x^2.2` 背光驱动**、**Lunar Lake (`0xBD`) HybridPM 大小核调频插件**、**ALC897 四扬声器原厂 APO EQ 音频定制**、**`VoodooUSBPTP` 磁吸键盘/多指触控板一体化驱动** 与 **Intel BE200 Wi-Fi 7 / 蓝牙驱动配置**。
 
 ⚠️ **重要声明**：
 - 本仓库中的 [`EFI/OC/config.plist`](EFI/OC/config.plist) 已脱敏 `MLB` / `ROM` / `SystemSerialNumber` / `SystemUUID`，**使用前请务必用 GenSMBIOS 重新生成你自己的三码（`MacBookPro16,2`）**。
 - Lunar Lake 核显驱动仍在持续演进中，建议先放到 **U 盘 EFI** 测试，不要直接覆盖原有可启动 EFI。
 
----
-
-## 1. 硬件配置与当前状态
+### 1. 硬件配置与当前状态
 
 | 部件 | 规格 | 当前状态 |
 |---|---|---|
@@ -26,9 +32,7 @@
 | **USB / 拓展坞** | `USBToolBox` + `UTBMap` + `XHCI-LNL.kext` + `HoRNDIS.kext` | ✅ 正常（含 LNL XHCI `8086:A87D` 绑定与 Android USB 共享） |
 | **睡眠唤醒 / 外接显示** | Intel S0ix (`PNP0D80`) / Type-C DP | 🚧 息屏唤醒 100% 正常；整机 S3/S0ix 睡眠唤醒、Type-C 外接显示与 DMC/DC/PSR 省电待攻关 |
 
----
-
-## 2. 驱动开发项目与文档索引
+### 2. 驱动开发项目与文档索引
 
 | 开发线 | 独立源码仓 / 分支 | 总仓专题文档与补丁 |
 |---|---|---|
@@ -37,15 +41,13 @@
 | **磁吸键盘与触控板** | [`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP)（`v1.1.0` @ `867cbfc`） | [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md) · [`docs/patches/voodooinput-terminate.patch`](docs/patches/voodooinput-terminate.patch) |
 | **BE200 Wi-Fi 7 & 蓝牙** | `Ersiter/Eric-AirportItlwm` (`FIX41`) + `Eric-BlueToolFixup` (`v2.7.5`) | [`docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch`](docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch) · [`docs/be200/`](docs/be200/) |
 
-### 核心里程碑摘要（Arc 130V `8086:64a0` @ `5df05d1`）
+#### 核心里程碑摘要（Arc 130V `8086:64a0` @ `5df05d1`）
 - **Primary GT 20.04 + 跨进程稳定性**：GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + Tile4 + `svpark`；`nvmtl_isync_list` 动态扩容消除 Electron/Chromium 多窗口切换闪屏；`nvmtl_fo_partition` 快路径与 `nvmtl_privpark` mipmap 复用优化启动台与 Dock 动画；Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**，零 `CAT/fault/ban/TDR`。
 - **Media GT 20.00**：VCS0 + HuC `9.4.13` + GSC `cv104.1.0` 冷启自加载，GSCCS0 + PXP 4.3 认证通过，1200 MHz 满频解锁；H.264/HEVC/AV1/VP9 硬解全支持，HEVC VBR 硬编+硬解实测 **`108.8 fps`**。
 - **Xe2_LPD OLED 显示与背光**：`2880×1800 @ 120/60 Hz` HiDPI、硬件光标、10-bit 硬件 Gamma、VRR/LRR、DPMS 息屏唤醒与纯整数 65 点 `x^2.2` 感知背光曲线。
 - **GitHub Actions CI**：锁定 `linux-firmware 20261019` 自动拉取 LNL GuC/HuC/GSC 固件并跑通全套 9 组宿主机单测与 `devices.py`。
 
----
-
-## 3. 仓库目录结构
+### 3. 仓库目录结构
 
 ```text
 H3C-MegaBook-Hackintosh/
@@ -57,9 +59,7 @@ H3C-MegaBook-Hackintosh/
 
 > **关于 `libLLVM.dylib`（139 MB）**：`NVMTLDriverLib.bundle` 完整运行依赖约 139 MB 的 `air-runtime/libLLVM.dylib`，因超过 GitHub 单文件 100 MB 限制未提交至 Git 仓库，请从 [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)（`lnl-130v` 分支）编译获取或使用 GitHub Releases 分发的 `payload.tar`。详情见 [`kexts-and-tools/README.md`](kexts-and-tools/README.md)。
 
----
-
-## 4. 关键引导参数与安装步骤
+### 4. 关键引导参数与安装步骤
 
 当前实机验证的 `boot-args`：
 ```text
@@ -70,7 +70,7 @@ H3C-MegaBook-Hackintosh/
 - `itlwm_cc=CN`：Intel BE200 请求中国区监管域，尽早解锁 5GHz 主动扫描信道。
 - 关键 Quirks：`SecureBootModel = Disabled`、`csr-active-config = 03080000`、`DisableIoMapper = true`、`DisableLinkeditJettison = true`、`ProvideCurrentCpuInfo = true`、`LapicKernelPanic = true`、`PowerTimeoutKernelPanic = true`、`WhateverGreen.kext = Disabled`。
 
-### 安装图形栈与音频 HAL（macOS 端）
+#### 安装图形栈与音频 HAL（macOS 端）
 1. 用本仓库 `EFI/`（用 GenSMBIOS 填入你自己的 `MacBookPro16,2` 三码后）放入 U 盘/ESP 启动进 macOS；
 2. 补齐 `libLLVM.dylib` 并打包 `payload.tar` 后，执行图形栈安装与 HiDPI 配置：
    ```bash
@@ -85,19 +85,111 @@ H3C-MegaBook-Hackintosh/
    sh scripts/test_hybridpm.sh
    ```
 
----
-
-## 5. 已知限制与后续计划
+### 5. 已知限制与后续计划
 
 1. **整机 S3/S0ix 睡眠唤醒**：`pmset displaysleepnow` 息屏唤醒 100% 正常；下一步专题攻关 `IntelXe::gpuResume()` LNL GSC/HuC/1200 MHz 重载、Flat-CCS 休眠保存恢复及睡眠后磁吸键盘热拔插复测。
 2. **Safari / WebKit 沙盒加速**：本机 5 项 SSV 前置条件已满足，后续可按需使用 `ssv-install.sh` + `intelxedec-webkit` 打通 Safari 硬件解码与 Metal 合成。
 3. **中长期硬件完善**：LNL DMC 固件与 DC/PSR/Media C6 省电、Type-C 外接显示（Xe2_LPD C10/C20 PHY）、本体汇顶 I2C 触摸屏（`GXTP738`）与部分顶排特殊键映射（`F1`/`F11`/`F12`/闪电键）。
 
----
-
-## 6. 致谢
+### 6. 致谢
 
 - [`yusufklncc/intel-gpu-macos-driver`](https://github.com/yusufklncc/intel-gpu-macos-driver) — Intel Xe2 macOS 驱动与 HybridPM 上游项目
 - [`Ersiter/Eric-AirportItlwm`](https://github.com/Ersiter/Eric-AirportItlwm) & [`OpenIntelWireless`](https://github.com/OpenIntelWireless) — Intel BE200 Wi-Fi 7 与蓝牙驱动
 - [Acidanthera](https://github.com/acidanthera) — OpenCore、Lilu、VirtualSMC、AppleALC、VoodooInput、MacKernelSDK
 - [SimpleHDA](https://github.com) & [Mesa ANV](https://mesa3d.org/) & Linux `drm/xe` — Tahoe HDA 恢复与 Xe2 硬件参考
+
+---
+
+<a id="english"></a>
+
+## English
+
+> **macOS 26.7.3 Tahoe (`Darwin 25.6.0`)** on **H3C MegaBook 14 (`SU V2.0`, Insyde BIOS `V500R001B01D019`, Lunar Lake Xe2_LPG)** — featuring custom/adapted **Intel Arc 130V (`8086:64a0`) Metal 3 + Media GT hardware encode/decode drivers**, **Xe2_LPD 2.8K 120Hz OLED display & `x^2.2` backlight driver**, **Lunar Lake (`0xBD`) HybridPM hybrid-core power management**, **ALC897 quad-speaker factory APO EQ audio tuning**, **unified `VoodooUSBPTP` magnetic keyboard/multitouch trackpad driver**, and **Intel BE200 Wi-Fi 7 / Bluetooth configuration**.
+
+⚠️ **Important Notes**:
+- [`EFI/OC/config.plist`](EFI/OC/config.plist) in this repository has sanitized `MLB`, `ROM`, `SystemSerialNumber`, and `SystemUUID` placeholders. **You must generate your own SMBIOS (`MacBookPro16,2`) with GenSMBIOS before booting.**
+- The Lunar Lake iGPU driver stack is under active development; test on a **USB drive EFI** first instead of overwriting your working EFI directly.
+
+### 1. Hardware & Current Status
+
+| Component | Specification | Status |
+|---|---|---|
+| **Model & Bootloader** | H3C MegaBook 14 (`SU V2.0`, Insyde BIOS `V500R001B01D019`) | ✅ Boots macOS 26.7.3 Tahoe cleanly via OpenCore |
+| **CPU** | Intel Core Ultra 5 228V (Lunar Lake `0xBD`, 4P Lion Cove + 4 LP-E Skymont) | ✅ Adapted `HybridPM.kext` v0.1.7 (unlocks XCPM frequency cap, 4.03 GHz P-core peak, RAPL/PL4 diagnostics) |
+| **iGPU (Primary GT)** | Intel Arc 130V (`8086:64a0`, Xe2_LPG `20.04`) | ✅ `IntelXe.kext` v0.1.7 + `NVMTLDriver` (GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + `nvmtl_privpark`); Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**, zero `CAT/fault/ban/TDR` |
+| **Media Engine (Media GT)** | Xe2_LPM `20.00 rev 4` (VCS0 + HuC `9.4.13` + GSC `cv104.1.0`) | ✅ H.264 / HEVC / AV1 / VP9 VideoToolbox hardware decode + HEVC VBR hardware encode (**`108.8 fps`** measured, 1200 MHz unlocked); pure CLI `ffmpeg` requires preloading `libmtl_preload.dylib` |
+| **Internal Display & Backlight** | 14" EDO OLED `EE00QBA62.A` (`2880×1800 @ 120/60 Hz` eDP DSC, `10..507 nits`) | ✅ `IntelXeFB.kext` v0.1.7: 2.8K HiDPI, 120/60 Hz LRR, hardware cursor, 10-bit hardware Gamma, integer `x^2.2` perceptual backlight curve & `pmset displaysleepnow` wake |
+| **Memory** | 32 GB LPDDR5X-8533 (Unified Memory, 16 GB shared VRAM) | ✅ Working |
+| **Battery & Power** | `VirtualSMC` + `SMCBatteryManager` + `ECEnabler` | ✅ Battery percentage & charge status working |
+| **Onboard Audio** | Intel Lunar Lake-M (`8086:a828`) + Realtek ALC897 (Quad Speakers `0x14+0x15` + Internal Mic `0x12`, no 3.5mm jack) | ✅ Custom `AppleALC.kext` v1.9.9 (Layout `26` with factory 10-band APO EQ + `IdleTimeout=0` / Layout `25` flat) + `SimpleHDA.kext` v1.0.2 + `alctcsel=1` (see [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)) |
+| **Magnetic Keyboard & Trackpad** | USB HID Magnetic Keyboard (`0x1c4f:0x0086`) | ✅ Custom unified `VoodooUSBPTP.kext` v1.1.0 + patched `VoodooInput.kext` v1.1.6: native 4-finger PTP gestures, top-row media/brightness keys, `IOHIDDevice` shutdown panic fix (see [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md)) |
+| **Wi-Fi** | Intel Wi-Fi 7 BE200 (`8086:272B`) | ✅ `AirportItlwm-Tahoe-BE200.kext` (`FIX41` + custom multi-SSID/hidden scan patch), native macOS Wi-Fi menu, 5GHz 80MHz 867 Mbps, regulatory domain `CN` (AirDrop/AWDL disabled) |
+| **Bluetooth** | Intel BE200 USB (`8087:0036` @ `HS06`) | ✅ `IntelBluetoothFirmware` v2.4.0 + `IntelBTPatcher` v2.4.0 + `BlueToolFixup` v2.7.5 (firmware `v17222 c17222` loaded & active) |
+| **USB / Docking** | `USBToolBox` + `UTBMap` + `XHCI-LNL.kext` + `HoRNDIS.kext` | ✅ Working (includes LNL XHCI `8086:A87D` binding & Android USB tethering) |
+| **System Sleep / External Display** | Intel S0ix (`PNP0D80`) / Type-C DP | 🚧 Display sleep/wake works 100%; full S3/S0ix sleep-wake, Type-C external display & DMC/DC/PSR power saving WIP |
+
+### 2. Driver Repositories & Documentation Index
+
+| Track | Source Repo / Branch | Docs & Patches in This Repo |
+|---|---|---|
+| **Arc 130V GPU & HybridPM** | [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) (`lnl-130v` @ `5df05d1`) | [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md) · [`DRIVER_DEV_LOG.md`](docs/DRIVER_DEV_LOG.md) · [`REPORT-lnl-gpu-freq-and-throttle.md`](docs/arc130v/REPORT-lnl-gpu-freq-and-throttle.md) · [`HANDOFF-lnl-macos-next.md`](docs/arc130v/HANDOFF-lnl-macos-next.md) |
+| **Onboard Audio (ALC897 + LNL)** | [`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC) (`h3c-megabook14-lnl` @ `82fcf4e`) | [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md) · [`docs/audio/`](docs/audio/) |
+| **Keyboard & Trackpad** | [`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) (`v1.1.0` @ `867cbfc`) | [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md) · [`docs/patches/voodooinput-terminate.patch`](docs/patches/voodooinput-terminate.patch) |
+| **BE200 Wi-Fi 7 & Bluetooth** | `Ersiter/Eric-AirportItlwm` (`FIX41`) + `Eric-BlueToolFixup` (`v2.7.5`) | [`docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch`](docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch) · [`docs/be200/`](docs/be200/) |
+
+#### Key Milestones (Arc 130V `8086:64a0` @ `5df05d1`)
+- **Primary GT 20.04 & Cross-Process Stability**: GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + Tile4 + `svpark`; dynamic `nvmtl_isync_list` expansion eliminates Electron/Chromium window-switch flicker; `nvmtl_fo_partition` fast path and `nvmtl_privpark` mipmap reuse optimize Launchpad/Dock animations; Edge MotionMark 1.3.1 scores **`1335.81 @ 90fps`** with zero `CAT/fault/ban/TDR`.
+- **Media GT 20.00**: Cold-boot auto-load of VCS0 + HuC `9.4.13` + GSC `cv104.1.0`, GSCCS0 + PXP 4.3 authentication, and 1200 MHz unlocked; full H.264/HEVC/AV1/VP9 hardware decode and **`108.8 fps`** HEVC VBR transcode.
+- **Xe2_LPD OLED Display & Backlight**: `2880×1800 @ 120/60 Hz` HiDPI, hardware cursor, 10-bit hardware Gamma, VRR/LRR, DPMS display sleep/wake, and pure-integer 65-point `x^2.2` perceptual backlight curve.
+- **GitHub Actions CI**: Pinned `linux-firmware 20261019` fetching LNL GuC/HuC/GSC firmware and passing all 9 host unit-test suites and `devices.py`.
+
+### 3. Repository Structure
+
+```text
+H3C-MegaBook-Hackintosh/
+├── EFI/                      # Verified bootable OpenCore EFI (sanitized SMBIOS)
+├── kexts-and-tools/          # /Library/Extensions & /Library/GPUBundles payloads, Wi-Fi/BT archives, HAL pkg & diagnostic tools
+├── scripts/                  # macOS installation, diagnostics & log collection scripts (incl. scripts/arc130v/)
+└── docs/                     # Per-subsystem technical docs, roadmaps, performance reports, handoffs & source patches
+```
+
+> **About `libLLVM.dylib` (139 MB)**: The full `NVMTLDriverLib.bundle` runtime requires `air-runtime/libLLVM.dylib` (~139 MB), which exceeds GitHub's 100 MB single-file limit and is therefore omitted from Git. Build or fetch it from [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) (`lnl-130v` branch), or download `payload.tar` from GitHub Releases. See [`kexts-and-tools/README.md`](kexts-and-tools/README.md) for details.
+
+### 4. Key Boot Arguments & Installation
+
+Verified `boot-args`:
+```text
+-v debug=0x100 keepsyms=1 idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2 itlwm_cc=CN
+```
+- `idlehalt=0 tlbto_us=0`: Required on Lunar Lake (`X86_BUG_MONITOR`) to prevent boot hangs.
+- `intelxe_surfvram=2 intelxe_sys_flat_ccs=2`: Enables Arc 130V `surfvram` surface sharing and system-memory Flat-CCS.
+- `itlwm_cc=CN`: Requests the `CN` regulatory domain early for Intel BE200 5GHz active scanning.
+- Key Quirks: `SecureBootModel = Disabled`, `csr-active-config = 03080000`, `DisableIoMapper = true`, `DisableLinkeditJettison = true`, `ProvideCurrentCpuInfo = true`, `LapicKernelPanic = true`, `PowerTimeoutKernelPanic = true`, `WhateverGreen.kext = Disabled`.
+
+#### Installing Graphics Stack & Audio HAL (macOS)
+1. Populate your own `MacBookPro16,2` SMBIOS into `EFI/OC/config.plist` using GenSMBIOS and boot macOS from USB/ESP;
+2. Add `libLLVM.dylib` and package `payload.tar`, then install the graphics stack and HiDPI overrides:
+   ```bash
+   sudo sh scripts/arc130v/install_lnl_ui.sh
+   sudo sh scripts/arc130v/hidpi_lnl.sh --install
+   ```
+3. Install [`kexts-and-tools/SimpleHDA-HAL-1.0.2.pkg`](kexts-and-tools/SimpleHDA-HAL-1.0.2.pkg) to restore the CoreAudio HAL for onboard ALC897 audio on macOS 26 Tahoe;
+4. After rebooting, run verification scripts:
+   ```bash
+   sh scripts/arc130v/test_ui_accel.sh
+   sh scripts/arc130v/test_lnl_media.sh
+   sh scripts/test_hybridpm.sh
+   ```
+
+### 5. Known Limitations & Roadmap
+
+1. **Full System S3/S0ix Sleep & Wake**: `pmset displaysleepnow` display wake works 100%; next focus is `IntelXe::gpuResume()` LNL GSC/HuC/1200 MHz reload, Flat-CCS sleep save/restore, and full sleep/hot-plug validation for `VoodooUSBPTP`.
+2. **Safari / WebKit Sandbox Acceleration**: All 5 SSV prerequisites are met; `ssv-install.sh` + `intelxedec-webkit` can optionally be installed into the sealed system volume to enable hardware acceleration in Safari.
+3. **Long-Term Hardware Items**: LNL DMC firmware and DC/PSR/Media C6 power states, Type-C external display (Xe2_LPD C10/C20 PHY), onboard Goodix I2C touchscreen (`GXTP738`), and extra top-row key mappings (`F1`/`F11`/`F12`/lightning key).
+
+### 6. Acknowledgements
+
+- [`yusufklncc/intel-gpu-macos-driver`](https://github.com/yusufklncc/intel-gpu-macos-driver) — Upstream Intel Xe2 macOS driver & HybridPM
+- [`Ersiter/Eric-AirportItlwm`](https://github.com/Ersiter/Eric-AirportItlwm) & [`OpenIntelWireless`](https://github.com/OpenIntelWireless) — Intel BE200 Wi-Fi 7 & Bluetooth drivers
+- [Acidanthera](https://github.com/acidanthera) — OpenCore, Lilu, VirtualSMC, AppleALC, VoodooInput, MacKernelSDK
+- [SimpleHDA](https://github.com) & [Mesa ANV](https://mesa3d.org/) & Linux `drm/xe` — Tahoe HDA restoration & Xe2 hardware references
