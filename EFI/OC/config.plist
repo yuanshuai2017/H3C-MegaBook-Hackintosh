@@ -78,6 +78,22 @@
 				<key>Path</key>
 				<string>SSDT-Disable_Network_RP02.aml</string>
 			</dict>
+			<dict>
+				<key>Comment</key>
+				<string>S0ixStandby: enable Apple Deep Idle (LPS0/LXEN, Darwin only)</string>
+				<key>Enabled</key>
+				<true/>
+				<key>Path</key>
+				<string>SSDT-DEEPIDLE.aml</string>
+			</dict>
+			<dict>
+				<key>Comment</key>
+				<string>S0ixStandby: arm EC GPE 0x6E on PWRB for Deep Idle wake</string>
+				<key>Enabled</key>
+				<true/>
+				<key>Path</key>
+				<string>SSDT-PWRB-PRW0.aml</string>
+			</dict>
 		</array>
 		<key>Delete</key>
 		<array>
@@ -2420,6 +2436,24 @@
 				<key>PlistPath</key>
 				<string>Contents/Info.plist</string>
 			</dict>
+			<dict>
+				<key>Arch</key>
+				<string>x86_64</string>
+				<key>BundlePath</key>
+				<string>S0ixStandby.kext</string>
+				<key>Comment</key>
+				<string>S0ixStandby v0.6.22 - Modern Standby (S0ix / Deep Idle)</string>
+				<key>Enabled</key>
+				<true/>
+				<key>ExecutablePath</key>
+				<string>Contents/MacOS/S0ixStandby</string>
+				<key>MaxKernel</key>
+				<string></string>
+				<key>MinKernel</key>
+				<string></string>
+				<key>PlistPath</key>
+				<string>Contents/Info.plist</string>
+			</dict>
 		</array>
 		<key>Block</key>
 		<array/>
@@ -2427,7 +2461,7 @@
 		<dict>
 			<key>Cpuid1Data</key>
 			<data>
-			VQYKAAAAAAAAAAAAAAAAAA==
+			5QYHAAAAAAAAAAAAAAAAAA==
 			</data>
 			<key>Cpuid1Mask</key>
 			<data>
@@ -2670,7 +2704,7 @@
 				AAAAAAAAAAAAAAAAAAA=
 				</data>
 				<key>boot-args</key>
-				<string>-v debug=0x100 keepsyms=1 idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2 itlwm_cc=CN</string>
+				<string>-v debug=0x100 keepsyms=1 idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2 itlwm_cc=CN -s0ixd3 -s0ixdbg</string>
 				<key>csr-active-config</key>
 				<data>
 				AwgAAA==

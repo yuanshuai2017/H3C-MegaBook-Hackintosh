@@ -8,6 +8,9 @@ STAGE="$ROOT/out/ssv-stage"
 LIB_BUNDLE="/Library/GPUBundles/NVMTLDriverLib.bundle"
 LIB_NVMTL="/Library/GPUBundles/nvmtl"
 BUILT_PLUGIN="$ROOT/out/NVMTLDriver"
+BUILT_XLATE="$ROOT/out/libnvmtl_translate.dylib"
+XLATE_SRC="$LIB_BUNDLE/Contents/MacOS/libnvmtl_translate.dylib"
+[ -f "$BUILT_XLATE" ] && XLATE_SRC="$BUILT_XLATE"
 
 [ -f "$BUILT_PLUGIN" ] || { echo "ERROR: missing $BUILT_PLUGIN (run build_local.sh first)"; exit 1; }
 [ -d "$LIB_BUNDLE" ] || { echo "ERROR: missing $LIB_BUNDLE"; exit 1; }
@@ -26,7 +29,7 @@ clang -O2 -Wall -Wextra "$REPO/user/tools/sigcheck.c" -o "$STAGE/sigcheck"
 B="$STAGE/system-layout/NVMTLDriver.bundle/Contents"
 cp "$LIB_BUNDLE/Contents/Info.plist" "$B/Info.plist"
 install -m 755 "$BUILT_PLUGIN" "$B/MacOS/NVMTLDriver"
-cp "$LIB_BUNDLE/Contents/MacOS/libnvmtl_translate.dylib" "$B/MacOS/libnvmtl_translate.dylib"
+install -m 755 "$XLATE_SRC" "$B/MacOS/libnvmtl_translate.dylib"
 cp "$LIB_BUNDLE/Contents/MacOS/nvmtl-air-dis" "$B/MacOS/nvmtl-air-dis"
 cp -R "$LIB_BUNDLE/Contents/MacOS/air-runtime" "$B/MacOS/air-runtime"
 if [ -d "$LIB_BUNDLE/Contents/Resources/air-runtime" ]; then
@@ -36,7 +39,7 @@ fi
 # Companion dylibs inside Contents/Frameworks/nvmtl/ (resolved by nvmtl_companion() under WebKit sandbox).
 # Keep libvulkan_intel.dylib byte-identical to /Library/GPUBundles/nvmtl/libvulkan_intel.dylib (preflight checks sha256!).
 cp "$LIB_NVMTL/libvulkan_intel.dylib" "$B/Frameworks/nvmtl/libvulkan_intel.dylib"
-cp "$LIB_BUNDLE/Contents/MacOS/libnvmtl_translate.dylib" "$B/Frameworks/nvmtl/libnvmtl_translate.dylib"
+install -m 755 "$XLATE_SRC" "$B/Frameworks/nvmtl/libnvmtl_translate.dylib"
 
 # Bundle VideoToolbox hardware decoder + its FFmpeg companion libs so com.apple.WebKit.GPU can
 # dlopen them from /System/Library/Extensions (com.apple.WebKit.GPUProcess.sb blocks file-map-executable

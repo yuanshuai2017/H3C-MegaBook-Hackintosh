@@ -20,29 +20,32 @@
 |---|---|---|
 | **机型与引导** | H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`） | ✅ OpenCore 正常启动 macOS 26.7.3 Tahoe |
 | **CPU** | Intel Core Ultra 5 228V（Lunar Lake `0xBD`，4P Lion Cove + 4 LP-E Skymont） | ✅ 自适配 `HybridPM.kext` v0.1.7（解除 XCPM 锁频，P 核峰值 4.03 GHz，支持 RAPL/PL4 诊断） |
-| **核显 (Primary GT)** | Intel Arc 130V（`8086:64a0`，Xe2_LPG `20.04`） | ✅ `IntelXe.kext` v0.1.7 + `NVMTLDriver`（GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + **跨进程共享 + 沙盒私有 Flat-CCS `QUERY_IGPU_CCS`** + `nvmtl_privpark`）；全桌面 100% 命中 `T4C` 且沙盒浏览器/Electron 私有渲染目标同步命中 Flat-CCS，6×4K 带宽 **`+28%–43%`**，Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**，零 `CAT/fault/ban/TDR/EBUSY` |
+| **核显 (Primary GT)** | Intel Arc 130V（`8086:64a0`，Xe2_LPG `20.04`） | ✅ `IntelXe.kext` v0.1.7 + `NVMTLDriver` + `libnvmtl_translate.dylib`（GuC `70.72.1` + 跨进程共享/私有 Flat-CCS + `metal2vulkan` WebGL2 `PCFShadowMap` 修复 + S0 Deep Idle D0 唤醒重载）；Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**，零 `CAT/fault/ban/TDR/EBUSY` |
 | **视频硬解/硬编 (Media GT)** | Xe2_LPM `20.00 rev 4`（VCS0 + HuC `9.4.13` + GSC `cv104.1.0`） | ✅ H.264 / HEVC / AV1 / VP9 全格式 VideoToolbox 硬解（含 Safari SSV 4K 零拷贝硬解）+ HEVC VBR 硬编（实测 **`108.8 fps`**，1200 MHz 满频解锁）+ `VCS0 PG (0x1a)`；纯 CLI `ffmpeg` 需预加载 `libmtl_preload.dylib` |
-| **内建屏幕、背光与省电** | 14" EDO OLED `EE00QBA62.A`（`2880×1800 @ 120/60 Hz` eDP DSC，`10..507 nits`） | ✅ `IntelXeFB.kext` v0.1.7：2.8K HiDPI、120/60 Hz LRR、硬件光标、10-bit Gamma、`x^2.2` 感知背光、**DMC v2.29 + DC6 + eDP PSR1 + 空闲 VBLANK 屏蔽**（静屏整机功耗 **`8.9–11.7 W` → `4.0 W`**）与息屏唤醒 |
+| **内建屏幕、背光与省电** | 14" EDO OLED `EE00QBA62.A`（`2880×1800 @ 120/60 Hz` eDP DSC，`10..507 nits`） | ✅ `IntelXeFB.kext` v0.1.7：2.8K HiDPI、120/60 Hz LRR、硬件光标、10-bit Gamma、`x^2.2` 感知背光、**DMC v2.29 + DC6 + eDP PSR1 + 空闲 VBLANK 屏蔽**（静屏整机功耗 **`8.9–11.7 W` → `4.0 W`**）与息屏/S0 唤醒恢复 |
 | **内存** | 32 GB LPDDR5X-8533（统一内存，16 GB 显存共享） | ✅ 正常 |
 | **电池与电源** | `VirtualSMC` + `SMCBatteryManager` + `ECEnabler` | ✅ 电量/充放电状态正常 |
 | **板载音频** | Intel Lunar Lake-M (`8086:a828`) + Realtek ALC897（四扬声器 `0x14+0x15` + 内置麦 `0x12`，无 3.5mm 口） | ✅ 定制 `AppleALC.kext` v1.9.9（Layout `26` 内置原厂 10 段 APO EQ + `IdleTimeout=0` / Layout `25` 平直）+ `SimpleHDA.kext` v1.0.2 + `alctcsel=1`（见 [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)） |
 | **磁吸键盘与触控板** | USB HID 磁吸键盘（`0x1c4f:0x0086`） | ✅ 自研一体化 `VoodooUSBPTP.kext` v1.1.0 + 补丁版 `VoodooInput.kext` v1.1.6：原生 4 指多指手势、顶排功能键透传、根治 `IOHIDDevice` 关机 Panic（见 [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md)） |
-| **Wi-Fi** | Intel Wi-Fi 7 BE200（`8086:272B`） | ✅ `AirportItlwm-Tahoe-BE200.kext`（`FIX41` + 自研多 SSID/隐藏扫描补丁），原生 Wi-Fi 菜单、5GHz 80MHz 实测 867 Mbps、国家码 `CN`（AirDrop/AWDL 暂关闭） |
+| **Wi-Fi** | Intel Wi-Fi 7 BE200（`8086:272B`） | ✅ `AirportItlwm-Tahoe-BE200.kext`（`FIX41` + 多 SSID/隐藏扫描补丁 + **RSN IE OUI C++ 悬空 UB 修复补丁**，解决随身 Wi-Fi / 严格 AP `status=40` 关联失败），原生菜单、5GHz 80MHz 867 Mbps、国家码 `CN`（AirDrop/AWDL 暂关闭） |
 | **蓝牙** | Intel BE200 USB（`8087:0036` @ `HS06`） | ✅ `IntelBluetoothFirmware` v2.4.0 + `IntelBTPatcher` v2.4.0 + `BlueToolFixup` v2.7.5（固件 `v17222 c17222` 正常开启） |
 | **USB / 拓展坞** | `USBToolBox` + `UTBMap` + `XHCI-LNL.kext` + `HoRNDIS.kext` | ✅ 正常（含 LNL XHCI `8086:A87D` 绑定与 Android USB 共享） |
-| **睡眠唤醒 / 外接显示** | Intel S0ix (`PNP0D80`) / Type-C DP | 🚧 息屏唤醒与待机省电（DMC v2.29/DC6/PSR1/VCS0 PG）100% 正常；整机 S3/S0ix 睡眠唤醒与 Type-C 外接显示待攻关 |
+| **睡眠唤醒 (S0 Deep Idle)** | Intel S0ix (`PNP0D80` / `IOPMDeepIdleSupported`) | ✅ `S0ixStandby.kext v0.6.22` + `SSDT-DEEPIDLE` + `SSDT-PWRB-PRW0` + `IntelXe`/`IntelXeFB` D0 休眠适配：AC 连续 3 次 + 纯电池合盖 31s 秒醒（`~0.72 s`）；阶段 2/3 电池睡眠功耗与 `SLP_S0` 阻断排查中 |
+| **外接显示** | Type-C DP / HDMI | 🚧 Xe2_LPD C10/C20 PHY + PICA/FIA 完整 modeset 待攻关 |
 
 ### 2. 驱动开发项目与文档索引
 
 | 开发线 | 独立源码仓 / 分支 | 总仓专题文档与补丁 |
 |---|---|---|
-| **Arc 130V 核显 & HybridPM** | [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)（`lnl-130v` @ `da41c0c` / `v0.1.7-lnl.2`） | [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md) · [`DRIVER_DEV_LOG.md`](docs/DRIVER_DEV_LOG.md) · [`REPORT-lnl-gpu-freq-and-throttle.md`](docs/arc130v/REPORT-lnl-gpu-freq-and-throttle.md) · [`HANDOFF-lnl-macos-next.md`](docs/arc130v/HANDOFF-lnl-macos-next.md) |
+| **Arc 130V 核显 & HybridPM** | [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)（`lnl-130v` @ `ca6e41a`） | [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md) · [`DRIVER_DEV_LOG.md`](docs/DRIVER_DEV_LOG.md) · [`REPORT-lnl-gpu-freq-and-throttle.md`](docs/arc130v/REPORT-lnl-gpu-freq-and-throttle.md) · [`HANDOFF-lnl-macos-next.md`](docs/arc130v/HANDOFF-lnl-macos-next.md) |
+| **S0 Deep Idle 睡眠唤醒** | `labrouss/S0ixStandby` (`v0.6.22`) + 自研 ACPI SSDT | [`docs/sleep/STATUS.md`](docs/sleep/STATUS.md) · [`docs/sleep/acpi/`](docs/sleep/acpi/) · [`scripts/sleep/`](scripts/sleep/) |
 | **板载音频 (ALC897 + LNL)** | [`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC)（`h3c-megabook14-lnl` @ `82fcf4e`） | [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md) · [`docs/audio/`](docs/audio/) |
 | **磁吸键盘与触控板** | [`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP)（`v1.1.0` @ `867cbfc`） | [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md) · [`docs/patches/voodooinput-terminate.patch`](docs/patches/voodooinput-terminate.patch) |
-| **BE200 Wi-Fi 7 & 蓝牙** | `Ersiter/Eric-AirportItlwm` (`FIX41`) + `Eric-BlueToolFixup` (`v2.7.5`) | [`docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch`](docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch) · [`docs/be200/`](docs/be200/) |
+| **BE200 Wi-Fi 7 & 蓝牙** | `Ersiter/Eric-AirportItlwm` (`FIX41`) + `Eric-BlueToolFixup` (`v2.7.5`) | [`docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch`](docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch) · [`0002-net80211-fix-oui-cpp-lifetime-ub.patch`](docs/patches/0002-net80211-fix-oui-cpp-lifetime-ub.patch) · [`docs/be200/`](docs/be200/) |
 
-#### 核心里程碑摘要（Arc 130V `8086:64a0` @ `da41c0c` / `v0.1.7-lnl.2`）
-- **Primary GT 20.04 + 共享/私有 Flat-CCS**：GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + **跨进程共享 Tile4 + Flat-CCS（`I915_FORMAT_MOD_4_TILED_LNL_CCS`、`debug.intelxe.surfvram_ccs=1`）** + **沙盒安全私有 Flat-CCS 查询（`QUERY_IGPU_CCS`）** + `svpark`；无需重编 Mesa，全桌面 100% 命中 `T4C` 且沙盒浏览器/Electron 私有渲染目标同步命中 Flat-CCS，6×4K 合成有效带宽 **`+28%–43%`**，`nvmtl_isync_list` 消除窗口切换闪屏，`nvmtl_fo_partition` + `nvmtl_privpark` 优化启动台/Dock 动画；Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**，零 `CAT/fault/ban/TDR/EBUSY`。
+#### 核心里程碑摘要（Arc 130V `8086:64a0` @ `ca6e41a`）
+- **Primary GT 20.04 + 共享/私有 Flat-CCS + WebGL2 修复**：GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + 跨进程共享 Tile4 + Flat-CCS（`4_TILED_LNL_CCS`）+ 沙盒安全私有 Flat-CCS 查询（`QUERY_IGPU_CCS`）+ `svpark`；无需重编 Mesa，全桌面 100% 命中 `T4C`；`metal2vulkan` 修复 WebGL2 Three.js `PCFShadowMap` 白屏；`nvmtl_isync_list` + `nvmtl_fo_partition` + `nvmtl_privpark` 优化多窗口闪屏与启动台/Dock 动画；Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**，零 `CAT/fault/ban/TDR/EBUSY`。
+- **S0 Deep Idle 整机休眠唤醒（PCI D0）**：配合 `S0ixStandby.kext v0.6.22` + `SSDT-DEEPIDLE` + `SSDT-PWRB-PRW0` + `Cpuid1Data = 0x706E5`，`IntelXe` / `IntelXeFB` 完成 D0 休眠停翻页/退 PSR1 与唤醒重载 GT0/Media GuC、HuC/GSC、1200 MHz、PTE 与 DMC v2.29 + DC6；实测 AC 连续 3 次 + 纯电池合盖 31s 开盖唤醒全通过（`~0.72 s` 秒醒，`GT0 RC6 = 26%`，`Media MC6 = 99%`，零报错）。
 - **Media GT 20.00 + Safari SSV 硬解**：VCS0 + HuC `9.4.13` + GSC `cv104.1.0` 冷启自加载，GSCCS0 + PXP 4.3 认证通过，1200 MHz 满频解锁；H.264/HEVC/AV1/VP9 硬解全支持，HEVC VBR 硬编+硬解实测 **`108.8 fps`**；通过 `nvmtl_companion()` 与一键脚本 `install-safari-ssv.sh` 打通 Safari `WebKit.GPU` 4K H.264 零拷贝硬解（1147 帧 / 0 CPU copy / 0 errors）。
 - **Xe2_LPD OLED 显示、背光与整机省电**：`2880×1800 @ 120/60 Hz` HiDPI、硬件光标、10-bit Gamma、`x^2.2` 感知背光曲线；开机加载 **DMC v2.29**、关闭冗余 `PW_2/PW_B/PW_C`、开启 **DC6 + eDP PSR1 link-off + 空闲 VBLANK 屏蔽 + VCS0 PG (0x1a)**，实测静屏整机功耗从 **`8.9–11.7 W` 降至 `4.0 W`**（1 小时 847 次 DC5/DC6 切换、0 报错）。
 - **GitHub Actions CI**：锁定 `linux-firmware 20261019` 自动拉取 LNL GuC/HuC/GSC 固件并跑通全套 9 组宿主机单测与 `devices.py`，自动打包 `EFI-Kexts.zip`、`macOS-Runtime.zip`（含 `safari-ssv/`）及 `SHA256SUMS.txt`。
@@ -63,11 +66,12 @@ H3C-MegaBook-Hackintosh/
 
 当前实机验证的 `boot-args`：
 ```text
--v debug=0x100 keepsyms=1 idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2 itlwm_cc=CN
+-v debug=0x100 keepsyms=1 idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2 itlwm_cc=CN -s0ixd3 -s0ixdbg
 ```
 - `idlehalt=0 tlbto_us=0`：Lunar Lake（`X86_BUG_MONITOR`）防开机卡死必需。
 - `intelxe_surfvram=2 intelxe_sys_flat_ccs=2`：开启 Arc 130V `surfvram` 共享与系统内存 Flat-CCS 支持。
 - `itlwm_cc=CN`：Intel BE200 请求中国区监管域，尽早解锁 5GHz 主动扫描信道。
+- `-s0ixd3 -s0ixdbg`：启用 `S0ixStandby` 将无驱动 PCI 设备置入 D3hot 并输出 S0 Deep Idle 调试日志。
 - 关键 Quirks：`SecureBootModel = Disabled`、`csr-active-config = 03080000`、`DisableIoMapper = true`、`DisableLinkeditJettison = true`、`ProvideCurrentCpuInfo = true`、`LapicKernelPanic = true`、`PowerTimeoutKernelPanic = true`、`WhateverGreen.kext = Disabled`。
 
 #### 安装图形栈与音频 HAL（macOS 端）
@@ -87,7 +91,7 @@ H3C-MegaBook-Hackintosh/
 
 ### 5. 已知限制与后续计划
 
-1. **整机 S3/S0ix 睡眠唤醒**：`pmset displaysleepnow` 息屏唤醒 100% 正常；下一步专题攻关 `IntelXe::gpuResume()` LNL GSC/HuC/1200 MHz 重载、Flat-CCS 休眠保存恢复及睡眠后磁吸键盘热拔插复测。
+1. **S0 Deep Idle 功耗与 `SLP_S0` 排查**：目前 AC 连续 3 次 + 纯电池合盖 31s 秒醒均已验证通过，后续继续联调纯电池长时睡眠掉电率与 `SLP_S0` 阻断源。
 2. **中长期硬件完善**：Type-C 外接显示（Xe2_LPD C10/C20 PHY + PICA/FIA 完整 modeset）、本体汇顶 I2C 触摸屏（`GXTP738`）与部分顶排特殊键映射（`F1`/`F11`/`F12`/闪电键）。
 
 ### 6. 致谢
@@ -115,29 +119,32 @@ H3C-MegaBook-Hackintosh/
 |---|---|---|
 | **Model & Bootloader** | H3C MegaBook 14 (`SU V2.0`, Insyde BIOS `V500R001B01D019`) | ✅ Boots macOS 26.7.3 Tahoe cleanly via OpenCore |
 | **CPU** | Intel Core Ultra 5 228V (Lunar Lake `0xBD`, 4P Lion Cove + 4 LP-E Skymont) | ✅ Adapted `HybridPM.kext` v0.1.7 (unlocks XCPM frequency cap, 4.03 GHz P-core peak, RAPL/PL4 diagnostics) |
-| **iGPU (Primary GT)** | Intel Arc 130V (`8086:64a0`, Xe2_LPG `20.04`) | ✅ `IntelXe.kext` v0.1.7 + `NVMTLDriver` (GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + **shared & sandbox-safe private Flat-CCS `QUERY_IGPU_CCS`** + `nvmtl_privpark`); 100% desktop `T4C` hits incl. sandboxed browser/Electron private targets, **`+28%–43%`** 6×4K bandwidth, Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**, zero `CAT/fault/ban/TDR/EBUSY` |
+| **iGPU (Primary GT)** | Intel Arc 130V (`8086:64a0`, Xe2_LPG `20.04`) | ✅ `IntelXe.kext` v0.1.7 + `NVMTLDriver` + `libnvmtl_translate.dylib` (GuC `70.72.1` + shared/private Flat-CCS + `metal2vulkan` WebGL2 `PCFShadowMap` fix + S0 Deep Idle D0 resume reload); Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**, zero `CAT/fault/ban/TDR/EBUSY` |
 | **Media Engine (Media GT)** | Xe2_LPM `20.00 rev 4` (VCS0 + HuC `9.4.13` + GSC `cv104.1.0`) | ✅ H.264 / HEVC / AV1 / VP9 VideoToolbox hardware decode (incl. Safari SSV 4K zero-copy decode) + HEVC VBR hardware encode (**`108.8 fps`** measured, 1200 MHz unlocked) + `VCS0 PG (0x1a)`; pure CLI `ffmpeg` requires preloading `libmtl_preload.dylib` |
-| **Internal Display, Backlight & Power** | 14" EDO OLED `EE00QBA62.A` (`2880×1800 @ 120/60 Hz` eDP DSC, `10..507 nits`) | ✅ `IntelXeFB.kext` v0.1.7: 2.8K HiDPI, 120/60 Hz LRR, hardware cursor, 10-bit Gamma, `x^2.2` perceptual backlight, **DMC v2.29 + DC6 + eDP PSR1 + idle VBLANK masking** (static idle power **`8.9–11.7 W` → `4.0 W`**) & `pmset displaysleepnow` wake |
+| **Internal Display, Backlight & Power** | 14" EDO OLED `EE00QBA62.A` (`2880×1800 @ 120/60 Hz` eDP DSC, `10..507 nits`) | ✅ `IntelXeFB.kext` v0.1.7: 2.8K HiDPI, 120/60 Hz LRR, hardware cursor, 10-bit Gamma, `x^2.2` perceptual backlight, **DMC v2.29 + DC6 + eDP PSR1 + idle VBLANK masking** (static idle power **`8.9–11.7 W` → `4.0 W`**) & display/S0 wake restore |
 | **Memory** | 32 GB LPDDR5X-8533 (Unified Memory, 16 GB shared VRAM) | ✅ Working |
 | **Battery & Power** | `VirtualSMC` + `SMCBatteryManager` + `ECEnabler` | ✅ Battery percentage & charge status working |
 | **Onboard Audio** | Intel Lunar Lake-M (`8086:a828`) + Realtek ALC897 (Quad Speakers `0x14+0x15` + Internal Mic `0x12`, no 3.5mm jack) | ✅ Custom `AppleALC.kext` v1.9.9 (Layout `26` with factory 10-band APO EQ + `IdleTimeout=0` / Layout `25` flat) + `SimpleHDA.kext` v1.0.2 + `alctcsel=1` (see [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)) |
 | **Magnetic Keyboard & Trackpad** | USB HID Magnetic Keyboard (`0x1c4f:0x0086`) | ✅ Custom unified `VoodooUSBPTP.kext` v1.1.0 + patched `VoodooInput.kext` v1.1.6: native 4-finger PTP gestures, top-row media/brightness keys, `IOHIDDevice` shutdown panic fix (see [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md)) |
-| **Wi-Fi** | Intel Wi-Fi 7 BE200 (`8086:272B`) | ✅ `AirportItlwm-Tahoe-BE200.kext` (`FIX41` + custom multi-SSID/hidden scan patch), native macOS Wi-Fi menu, 5GHz 80MHz 867 Mbps, regulatory domain `CN` (AirDrop/AWDL disabled) |
+| **Wi-Fi** | Intel Wi-Fi 7 BE200 (`8086:272B`) | ✅ `AirportItlwm-Tahoe-BE200.kext` (`FIX41` + multi-SSID/hidden scan patch + **RSN IE OUI C++ dangling-pointer UB fix**, solving `status=40` strict AP rejections), native macOS menu, 5GHz 80MHz 867 Mbps, domain `CN` (AirDrop/AWDL disabled) |
 | **Bluetooth** | Intel BE200 USB (`8087:0036` @ `HS06`) | ✅ `IntelBluetoothFirmware` v2.4.0 + `IntelBTPatcher` v2.4.0 + `BlueToolFixup` v2.7.5 (firmware `v17222 c17222` loaded & active) |
 | **USB / Docking** | `USBToolBox` + `UTBMap` + `XHCI-LNL.kext` + `HoRNDIS.kext` | ✅ Working (includes LNL XHCI `8086:A87D` binding & Android USB tethering) |
-| **System Sleep / External Display** | Intel S0ix (`PNP0D80`) / Type-C DP | 🚧 Display sleep/wake & idle power saving (DMC v2.29/DC6/PSR1/VCS0 PG) work 100%; full S3/S0ix sleep-wake & Type-C external display WIP |
+| **System Sleep (S0 Deep Idle)** | Intel S0ix (`PNP0D80` / `IOPMDeepIdleSupported`) | ✅ `S0ixStandby.kext v0.6.22` + `SSDT-DEEPIDLE` + `SSDT-PWRB-PRW0` + `IntelXe`/`IntelXeFB` D0 sleep/wake: 3× AC cycles + 31s battery lid-close/open pass (`~0.72 s` instant wake); Stage 2/3 battery drain & `SLP_S0` tuning ongoing |
+| **External Display** | Type-C DP / HDMI | 🚧 Xe2_LPD C10/C20 PHY + PICA/FIA full modeset WIP |
 
 ### 2. Driver Repositories & Documentation Index
 
 | Track | Source Repo / Branch | Docs & Patches in This Repo |
 |---|---|---|
-| **Arc 130V GPU & HybridPM** | [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) (`lnl-130v` @ `da41c0c` / `v0.1.7-lnl.2`) | [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md) · [`DRIVER_DEV_LOG.md`](docs/DRIVER_DEV_LOG.md) · [`REPORT-lnl-gpu-freq-and-throttle.md`](docs/arc130v/REPORT-lnl-gpu-freq-and-throttle.md) · [`HANDOFF-lnl-macos-next.md`](docs/arc130v/HANDOFF-lnl-macos-next.md) |
+| **Arc 130V GPU & HybridPM** | [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) (`lnl-130v` @ `ca6e41a`) | [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md) · [`DRIVER_DEV_LOG.md`](docs/DRIVER_DEV_LOG.md) · [`REPORT-lnl-gpu-freq-and-throttle.md`](docs/arc130v/REPORT-lnl-gpu-freq-and-throttle.md) · [`HANDOFF-lnl-macos-next.md`](docs/arc130v/HANDOFF-lnl-macos-next.md) |
+| **S0 Deep Idle Sleep** | `labrouss/S0ixStandby` (`v0.6.22`) + custom ACPI SSDTs | [`docs/sleep/STATUS.md`](docs/sleep/STATUS.md) · [`docs/sleep/acpi/`](docs/sleep/acpi/) · [`scripts/sleep/`](scripts/sleep/) |
 | **Onboard Audio (ALC897 + LNL)** | [`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC) (`h3c-megabook14-lnl` @ `82fcf4e`) | [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md) · [`docs/audio/`](docs/audio/) |
 | **Keyboard & Trackpad** | [`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) (`v1.1.0` @ `867cbfc`) | [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md) · [`docs/patches/voodooinput-terminate.patch`](docs/patches/voodooinput-terminate.patch) |
-| **BE200 Wi-Fi 7 & Bluetooth** | `Ersiter/Eric-AirportItlwm` (`FIX41`) + `Eric-BlueToolFixup` (`v2.7.5`) | [`docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch`](docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch) · [`docs/be200/`](docs/be200/) |
+| **BE200 Wi-Fi 7 & Bluetooth** | `Ersiter/Eric-AirportItlwm` (`FIX41`) + `Eric-BlueToolFixup` (`v2.7.5`) | [`docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch`](docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch) · [`0002-net80211-fix-oui-cpp-lifetime-ub.patch`](docs/patches/0002-net80211-fix-oui-cpp-lifetime-ub.patch) · [`docs/be200/`](docs/be200/) |
 
-#### Key Milestones (Arc 130V `8086:64a0` @ `da41c0c` / `v0.1.7-lnl.2`)
-- **Primary GT 20.04 & Shared/Private Flat-CCS**: GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + **cross-process shared Tile4 + Flat-CCS (`I915_FORMAT_MOD_4_TILED_LNL_CCS`, `debug.intelxe.surfvram_ccs=1`)** + **sandbox-safe private Flat-CCS query (`QUERY_IGPU_CCS`)** + `svpark`; no Mesa rebuild needed, 100% desktop `T4C` hits plus Flat-CCS on sandboxed browser/Electron private render targets, **`+28%–43%`** 6×4K compositing bandwidth, `nvmtl_isync_list` window-switch flicker fix, `nvmtl_fo_partition` + `nvmtl_privpark` Launchpad/Dock animation optimizations; Edge MotionMark 1.3.1 scores **`1335.81 @ 90fps`** with zero `CAT/fault/ban/TDR/EBUSY`.
+#### Key Milestones (Arc 130V `8086:64a0` @ `ca6e41a`)
+- **Primary GT 20.04, Shared/Private Flat-CCS & WebGL2 Fix**: GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + cross-process shared Tile4 + Flat-CCS (`4_TILED_LNL_CCS`) + sandbox-safe private Flat-CCS query (`QUERY_IGPU_CCS`) + `svpark`; no Mesa rebuild needed, 100% desktop `T4C` coverage; `metal2vulkan` fixes WebGL2 Three.js `PCFShadowMap` white screens; `nvmtl_isync_list` + `nvmtl_fo_partition` + `nvmtl_privpark` fix window-switch flicker and optimize Launchpad/Dock animations; Edge MotionMark 1.3.1 scores **`1335.81 @ 90fps`** with zero `CAT/fault/ban/TDR/EBUSY`.
+- **S0 Deep Idle System Sleep & Wake (PCI D0)**: Combined with `S0ixStandby.kext v0.6.22` + `SSDT-DEEPIDLE` + `SSDT-PWRB-PRW0` + `Cpuid1Data = 0x706E5`, `IntelXe` and `IntelXeFB` handle D0 suspend (quiesce flips, exit PSR1, keep DC6) and resume (reload GT0/Media GuC, HuC/GSC, 1200 MHz, PTEs, and DMC v2.29 + DC6); passes 3× AC cycles and 31s battery lid-close/open wake (**`~0.72 s`** instant wake, `GT0 RC6 = 26%`, `Media MC6 = 99%`, zero errors).
 - **Media GT 20.00 & Safari SSV Decode**: Cold-boot auto-load of VCS0 + HuC `9.4.13` + GSC `cv104.1.0`, GSCCS0 + PXP 4.3 authentication, and 1200 MHz unlocked; full H.264/HEVC/AV1/VP9 hardware decode and **`108.8 fps`** HEVC VBR transcode; `nvmtl_companion()` + one-command `install-safari-ssv.sh` enables zero-copy 4K H.264 hardware decode in Safari `WebKit.GPU` (1147 frames / 0 CPU copies / 0 errors).
 - **Xe2_LPD OLED Display, Backlight & Power Saving**: `2880×1800 @ 120/60 Hz` HiDPI, hardware cursor, 10-bit Gamma, pure-integer 65-point `x^2.2` perceptual backlight curve; **DMC v2.29** boot loading, unused `PW_2/PW_B/PW_C` disabled, **DC6 + eDP PSR1 link-off + idle VBLANK masking + VCS0 PG (0x1a)** enabled by default, cutting static screen power from **`8.9–11.7 W` down to `4.0 W`** (847 DC5/DC6 transitions over 1 h, 0 errors).
 - **GitHub Actions CI**: Pinned `linux-firmware 20261019` fetching LNL GuC/HuC/GSC firmware, passing all 9 host unit-test suites and `devices.py`, and packaging `EFI-Kexts.zip`, `macOS-Runtime.zip` (incl. `safari-ssv/`), and `SHA256SUMS.txt`.
@@ -158,11 +165,12 @@ H3C-MegaBook-Hackintosh/
 
 Verified `boot-args`:
 ```text
--v debug=0x100 keepsyms=1 idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2 itlwm_cc=CN
+-v debug=0x100 keepsyms=1 idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2 itlwm_cc=CN -s0ixd3 -s0ixdbg
 ```
 - `idlehalt=0 tlbto_us=0`: Required on Lunar Lake (`X86_BUG_MONITOR`) to prevent boot hangs.
 - `intelxe_surfvram=2 intelxe_sys_flat_ccs=2`: Enables Arc 130V `surfvram` surface sharing and system-memory Flat-CCS.
 - `itlwm_cc=CN`: Requests the `CN` regulatory domain early for Intel BE200 5GHz active scanning.
+- `-s0ixd3 -s0ixdbg`: Enables `S0ixStandby` D3hot transitions for driverless PCI devices and S0 Deep Idle debug logs.
 - Key Quirks: `SecureBootModel = Disabled`, `csr-active-config = 03080000`, `DisableIoMapper = true`, `DisableLinkeditJettison = true`, `ProvideCurrentCpuInfo = true`, `LapicKernelPanic = true`, `PowerTimeoutKernelPanic = true`, `WhateverGreen.kext = Disabled`.
 
 #### Installing Graphics Stack & Audio HAL (macOS)
@@ -182,7 +190,7 @@ Verified `boot-args`:
 
 ### 5. Known Limitations & Roadmap
 
-1. **Full System S3/S0ix Sleep & Wake**: `pmset displaysleepnow` display wake works 100%; next focus is `IntelXe::gpuResume()` LNL GSC/HuC/1200 MHz reload, Flat-CCS sleep save/restore, and full sleep/hot-plug validation for `VoodooUSBPTP`.
+1. **S0 Deep Idle Power & `SLP_S0` Tuning**: Passes 3× AC cycles + 31s battery lid-close/open wake (`~0.72 s`); Stage 2/3 tuning continues to measure battery sleep drain and isolate `SLP_S0` blockers.
 2. **Long-Term Hardware Items**: Type-C external display (Xe2_LPD C10/C20 PHY + PICA/FIA full modeset), onboard Goodix I2C touchscreen (`GXTP738`), and extra top-row key mappings (`F1`/`F11`/`F12`/lightning key).
 
 ### 6. Acknowledgements
