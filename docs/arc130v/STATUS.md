@@ -9,36 +9,36 @@
 
 ## 1. 当前进度与状态摘要
 
-- **最新 Commit**：`5df05d1`（`origin/lnl-130v`，GitHub Actions 全绿：Run `47553714243`）
-- **核心版本**：`IntelXe.kext` `0.1.7`（`5ca1c0c`）· `IntelXeFB.kext` `0.1.7`（`f5b36c0`）· `HybridPM.kext` `0.1.7` · `NVMTLDriver`（`3d5bd1f`）
-- **核心状态总览**：**桌面 Metal 硬件加速、2.8K 120Hz OLED 显示与亮度、视频全格式硬解/硬编、跨进程合成稳定性均已达成日常可用（零 `CAT/fault/ban/TDR` 报错）**
+- **最新 Commit**：`cd8962a`（`origin/lnl-130v`，已合入 Safari 一键 SSV 硬解包、Xe2_LPD DMC v2.29 / DC6 / eDP PSR1 / Media VCS0 PG 省电优化，以及 **跨进程共享 IOSurface Tile4 + Flat-CCS 压缩** `4_TILED_LNL_CCS`）
+- **核心版本**：`IntelXe.kext` `0.1.7`（含共享 Flat-CCS `surfvram_ccs=1` + Media VCS0 PG）· `IntelXeFB.kext` `0.1.7`（含 DMC v2.29 + DC6 + PSR1）· `HybridPM.kext` `0.1.7` · `NVMTLDriver`（含 `3d5bd1f` + Safari `nvmtl_companion` + 沙盒安全 `OPT_IN_SV_CCS` / `QUERY_SV_CCS`）
+- **核心状态总览**：**桌面 Metal 硬件加速、2.8K 120Hz OLED 显示与亮度、全格式视频硬解/硬编（含 Safari 4K 零拷贝硬解）、跨进程合成稳定性均已达成日常可用（零 `CAT/fault/ban/TDR` 报错）**
 
 ### 已完成并实机冷启验证的功能
 | 模块 | 状态 | 关键提交与实测指标 |
 | --- | --- | --- |
-| Primary GT 20.04 + Metal 桌面合成 | ✅ 稳定 | GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + Tile4 + `svpark`；Edge MotionMark 1.3.1 得分 **`1335.81 @ 90fps`**（±1.92%）；`CAT/fault/ban/TDR = 0` |
+| Primary GT 20.04 + Metal 桌面合成与共享 Flat-CCS | ✅ 稳定 | GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + **跨进程共享 Tile4 + Flat-CCS（`I915_FORMAT_MOD_4_TILED_LNL_CCS`、默认开启 `debug.intelxe.surfvram_ccs=1`）** + `svpark`；无需重编 Mesa，全桌面 77/77（**100%**）实时 Tile4 命中 `T4C`（含沙盒 Electron/Edge/Safari），6×4K 合成有效带宽提升 **`+28%–43%`**（`57.9–62.0` vs `43.3–45.2 GB/s`），CPU page-off 像素 0 误差；Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**；`CAT/fault/ban/TDR/EBUSY = 0` |
 | Media GT 20.00（硬解 + 硬编 + 1200 MHz） | ✅ 稳定 | `6ba08a3` + `4fed5ca` + `5ca1c0c`：VCS0 + HuC `9.4.13` + GSC `cv104.1.0` 冷启自加载，GSCCS0 + PXP 4.3 认证通过；解锁 1200 MHz 满频与 `vcs_flush_ccs=7`；HEVC VBR 硬编+硬解实测 **`108.8 fps`**；H.264 / HEVC / AV1 / VP9 硬解全支持，Edge B 站 4K60 无花点 |
-| OLED 2.8K 120Hz 显示与背光 | ✅ 稳定 | `f5b36c0`：`2880×1800 @ 120/60 Hz` HiDPI、硬件光标、10-bit Gamma、VRR/LRR、DPMS 息屏唤醒 100% 通过；纯整数 65 点 **`x^2.2` 感知背光曲线**（`debug.intelxefb_bl_gamma=1`，跳过冗余 AUX 写入，2082 项单测通过） |
+| OLED 2.8K 120Hz 显示、背光与 Display 20.00 省电 | ✅ 稳定 | `f5b36c0` + `xe2lpd_dmc.bin v2.29`：2880×1800 @ 120/60 Hz HiDPI、硬件光标、10-bit Gamma、`x^2.2` 感知背光；开机加载 DMC v2.29、关闭无用 `PW_2/PW_B/PW_C`（`CTL2: 0xfc0f -> 0x0c03`）、默认开启 **DC6 + eDP PSR1 link-off + 空闲 VBLANK 动态屏蔽** + Media 20.00 `VCS0 PG (0x1a)`；实测静屏功耗从 **`8.9–11.7 W` 降至 `4.0 W`**（`GT 0.0 W`，`54 °C`，1 小时 847 次 DC5/DC6 切换、0 报错） |
 | 跨进程多窗口防闪屏 | ✅ 稳定 | `dcb1d2a`：`nvmtl_isync_list` 64 槽内联 + 动态扩容，根治 `surfvram=2` 下切换窗口时 Electron/Chromium（Antigravity/QQ/网易云）背景层闪屏 |
 | 启动台 & Dock 动画流畅度优化 | ✅ 稳定 | `3d5bd1f`：`nvmtl_fo_partition` 轴对齐四边形快路径 + 16-tri SSE2 超包围盒（`quad128` 6.7× / `grid16x8` 10.1× / 曲面网格 2.4× 提速）；`nvmtl_privpark` 支持 `1..16` 级 mipmap 私有渲染目标复用，消除 Tahoe 毛玻璃每帧 BO/CCS/TLB 抖动 |
+| Safari Metal + 4K 硬件视频解码 | ✅ 稳定 | `NVMTLDevice.m` 改用 `nvmtl_companion()` 加载 SSV 内解码库 + `nvmtl_vk.c` 沙盒拒绝缓存；一键脚本 `user/tools/install-safari-ssv.sh`（CI 自动打包预改写 `@loader_path` 解码库与 `sigcheck`）；实测 `com.apple.WebKit.GPU` 4K H.264 Vulkan Video 直解 **1147 帧 / 0 CPU copy / 0 errors**，`VCS0` 中断 `3172`，`CAT/fault/ban/TDR = 0` |
 | CPU 混合核电源管理 | ✅ 稳定 | `HybridPM.kext`（`0xBD` Lunar Lake P+LP-E 核支持）+ `idlehalt=0` |
-| GitHub Actions CI | ✅ 全绿 | `7c270b3` + `5df05d1`：锁定 `linux-firmware 20261019`、自动拉取 LNL GuC/HuC/GSC、跑全套 9 组宿主机单测与 `devices.py`、自动打包 `IntelXe.kext.zip` + `IntelXeFB.kext.zip` |
+| GitHub Actions CI | ✅ 全绿 | 锁定 `linux-firmware 20261019`、自动拉取 LNL GuC/HuC/GSC、跑全套 9 组宿主机单测与 `devices.py`、自动打包 `EFI-Kexts.zip` + `macOS-Runtime.zip`（含一键 `safari-ssv/` 安装包）+ `SHA256SUMS.txt` |
 
 ### 已知问题与限制
 1. **整机 S3 睡眠唤醒（未完成，计划独立推进）**：
    - `pmset displaysleepnow` 息屏唤醒 **100% 正常**（`507 nits` 亮度、VCS0、Metal 均完好）。
    - 本机固件启用 Intel Modern Standby S0ix（`INT33A1 / PNP0D80`，BIOS 无 S3 开关）；另外 `IntelXe::gpuResume()` 尚有两个已知 LNL 缺口（`IntelXe.cpp:2467` 写了 BMG 专属 `Wa_16023588340`、`IntelXe.cpp:2479` 未重载 GSC/HuC 与 1200 MHz 频限）。
-2. **Safari / WebKit 硬解与 Metal 加速（待做，可选 SSV 安装）**：
-   - `com.apple.WebKit.GPU` 沙盒拒绝加载 `/Library/GPUBundles` 下的 Metal 插件，导致 Safari 回退软件渲染/软解；本机 5 项 SSV 前置条件已全部满足，如需打通需用 `user/tools/ssv-install.sh` 封入系统卷并建 `/Library/GPUBundles/nvmtl/intelxedec-webkit`。
+2. **Safari / WebKit 硬解与 Metal 加速（✅ 已完成，可选一键 SSV 安装）**：
+   - 已修复 `NVMTLDevice.m` 写死 `/Library/GPUBundles` 路径的问题并在 SSV bundle 中打包 `@loader_path` 解码库；其他机器仅需 `sudo ./safari-ssv/install-safari-ssv.sh --apply` + 重启即可启用（macOS OTA 系统更新后需重跑一次）。
 3. **命令行 `ffmpeg` / VideoProc 首次 VideoToolbox 探测**：
    - 因 macOS 15/26 限制第三方 `/Library/Video/Plug-Ins` 签名，编解码器在 `NVMTLDriver` 加载时动态注册；纯 CLI 进程首帧需预加载 `libmtl_preload.dylib` 提前触发 `MTLCreateSystemDefaultDevice()`（GUI 应用如 OBS/Edge/QuickTime/IINA 无此问题）。
-4. **外接显示器（Type-C DP / HDMI）与省电状态机（DMC / DC / PSR / Media C6）**：尚未实现。
-5. **共享 IOSurface Flat-CCS 压缩**：当前已开共享 Tile4（未压缩）；开启跨进程 Flat-CCS 压缩需重编 Mesa ANV（`libvulkan_intel.dylib`）。
+4. **外接显示器（Type-C DP / HDMI）**：尚未实现（Xe2_LPD C10/C20 PHY + PICA/FIA 完整 modeset）。
+5. **共享 IOSurface Tile4 + Flat-CCS 压缩（✅ 已完成）**：默认开启（`debug.intelxe.surfvram_ccs=1`，支持运行期 `=0` 或 `-intelxe_nosurfvramccs` 关闭）；复用上游 0.1.7 Mesa ANV 原生 `I915_FORMAT_MOD_4_TILED_LNL_CCS` 能力，无需重编 Mesa。
 
 ### 下一步计划
 1. 独立专题攻关 **睡眠唤醒**（ACPI S3/S0ix 调研 + 修复 `IntelXe::gpuResume()` 的 LNL GSC/HuC/1200 MHz 重载与 Flat-CCS 休眠保存恢复）。
-2. 可选：按需执行 **Safari SSV 系统卷安装**（`ssv-install.sh` + `intelxedec-webkit`）。
-3. 中长期：**LNL DMC 固件 + DC/PSR/Media C6 省电**、**Type-C 外接显示（Xe2_LPD C10/C20 PHY）**、**跨进程共享 Tile4 + Flat-CCS**。
+2. 中长期：**Type-C 外接显示（Xe2_LPD C10/C20 PHY）**。
 
 ---
 
@@ -167,7 +167,7 @@
 | `/Users/yuanshuai/Desktop/intel-arc130v/docs/handoffs/HANDOFF-lnl-perf-and-m4.md` | `docs/arc130v/HANDOFF-lnl-perf-and-m4.md` | 性能调优与 Flat-CCS（M4）实现记录 |
 
 ### 源码与补丁参考路径（按需查阅，不建议整仓拷贝进总仓）
-- 驱动开发子仓（`origin/lnl-130v` @ `5df05d1`）：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver`
+- 驱动开发子仓（`origin/lnl-130v` @ `cd8962a`）：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver`
 - GitHub Actions CI 工作流：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver/.github/workflows/build-kext.yml`
 - 本地 EFI 干净备份快照：`/Users/yuanshuai/Desktop/intel-arc130v/backups/oc-snapshot-20261205`
 - 关键回滚备份目录：`/Users/yuanshuai/Desktop/intel-arc130v/backups`（含 `IntelXeFB.kext.bak.pre_hwcursor`、`IntelXeFB.kext.bak.pre_blgamma`）与 `/Library/GPUBundles/NVMTLDriverLib.bundle/Contents/MacOS/NVMTLDriver.bak.pre_anim`

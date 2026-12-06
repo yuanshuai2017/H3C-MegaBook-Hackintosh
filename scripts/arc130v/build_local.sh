@@ -18,6 +18,7 @@ python3 "$REPO/tools/parity/devices.py"
   clang++ -std=c++17 -Wall -Wextra -I.. -I../uapi uapi_test.cpp ../xe_uapi_args.cpp -o "$OUT/uapi_test" && "$OUT/uapi_test"
 )
 clang++ -std=c++17 -Wall -Wextra -Werror "$REPO/kernel/IntelXeFB/tests/backlight_test.cpp" -o "$OUT/backlight_test" && "$OUT/backlight_test"
+clang++ -std=c++17 -Wall -Wextra -Werror "$REPO/kernel/IntelXeFB/tests/dmc_test.cpp" -o "$OUT/dmc_test" && "$OUT/dmc_test" "$DEPS/firmware/xe2lpd_dmc.bin"
 clang -std=c11 -Wall -Wextra -Werror "$REPO/nullmoth/plugin/tests/svpark_test.c" -o "$OUT/svpark_test" && "$OUT/svpark_test"
 clang -std=c11 -Wall -Wextra -Werror "$REPO/nullmoth/plugin/tests/isync_test.c" -o "$OUT/isync_test" && "$OUT/isync_test"
 clang -std=c11 -O2 -Wall -Wextra -Werror "$REPO/nullmoth/plugin/tests/fetchorder_test.c" -o "$OUT/fetchorder_test" -lm && "$OUT/fetchorder_test"

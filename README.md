@@ -20,9 +20,9 @@
 |---|---|---|
 | **机型与引导** | H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`） | ✅ OpenCore 正常启动 macOS 26.7.3 Tahoe |
 | **CPU** | Intel Core Ultra 5 228V（Lunar Lake `0xBD`，4P Lion Cove + 4 LP-E Skymont） | ✅ 自适配 `HybridPM.kext` v0.1.7（解除 XCPM 锁频，P 核峰值 4.03 GHz，支持 RAPL/PL4 诊断） |
-| **核显 (Primary GT)** | Intel Arc 130V（`8086:64a0`，Xe2_LPG `20.04`） | ✅ `IntelXe.kext` v0.1.7 + `NVMTLDriver`（GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + `nvmtl_privpark`）；Edge MotionMark 1.3.1 得分 **`1335.81 @ 90fps`**，零 `CAT/fault/ban/TDR` |
-| **视频硬解/硬编 (Media GT)** | Xe2_LPM `20.00 rev 4`（VCS0 + HuC `9.4.13` + GSC `cv104.1.0`） | ✅ H.264 / HEVC / AV1 / VP9 全格式 VideoToolbox 硬解 + HEVC VBR 硬编（实测 **`108.8 fps`**，1200 MHz 满频解锁）；纯 CLI `ffmpeg` 需预加载 `libmtl_preload.dylib` |
-| **内建屏幕与背光** | 14" EDO OLED `EE00QBA62.A`（`2880×1800 @ 120/60 Hz` eDP DSC，`10..507 nits`） | ✅ `IntelXeFB.kext` v0.1.7：2.8K HiDPI、120/60 Hz LRR、硬件光标、10-bit 硬件 Gamma、整数 `x^2.2` 感知背光曲线与息屏唤醒（`pmset displaysleepnow`） |
+| **核显 (Primary GT)** | Intel Arc 130V（`8086:64a0`，Xe2_LPG `20.04`） | ✅ `IntelXe.kext` v0.1.7 + `NVMTLDriver`（GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + **跨进程共享 Tile4 + Flat-CCS `4_TILED_LNL_CCS`** + `nvmtl_privpark`）；全桌面 77/77 命中 `T4C`，6×4K 带宽 **`+28%–43%`**，Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**，零 `CAT/fault/ban/TDR` |
+| **视频硬解/硬编 (Media GT)** | Xe2_LPM `20.00 rev 4`（VCS0 + HuC `9.4.13` + GSC `cv104.1.0`） | ✅ H.264 / HEVC / AV1 / VP9 全格式 VideoToolbox 硬解（含 Safari SSV 4K 零拷贝硬解）+ HEVC VBR 硬编（实测 **`108.8 fps`**，1200 MHz 满频解锁）+ `VCS0 PG (0x1a)`；纯 CLI `ffmpeg` 需预加载 `libmtl_preload.dylib` |
+| **内建屏幕、背光与省电** | 14" EDO OLED `EE00QBA62.A`（`2880×1800 @ 120/60 Hz` eDP DSC，`10..507 nits`） | ✅ `IntelXeFB.kext` v0.1.7：2.8K HiDPI、120/60 Hz LRR、硬件光标、10-bit Gamma、`x^2.2` 感知背光、**DMC v2.29 + DC6 + eDP PSR1 + 空闲 VBLANK 屏蔽**（静屏整机功耗 **`8.9–11.7 W` → `4.0 W`**）与息屏唤醒 |
 | **内存** | 32 GB LPDDR5X-8533（统一内存，16 GB 显存共享） | ✅ 正常 |
 | **电池与电源** | `VirtualSMC` + `SMCBatteryManager` + `ECEnabler` | ✅ 电量/充放电状态正常 |
 | **板载音频** | Intel Lunar Lake-M (`8086:a828`) + Realtek ALC897（四扬声器 `0x14+0x15` + 内置麦 `0x12`，无 3.5mm 口） | ✅ 定制 `AppleALC.kext` v1.9.9（Layout `26` 内置原厂 10 段 APO EQ + `IdleTimeout=0` / Layout `25` 平直）+ `SimpleHDA.kext` v1.0.2 + `alctcsel=1`（见 [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)） |
@@ -30,22 +30,22 @@
 | **Wi-Fi** | Intel Wi-Fi 7 BE200（`8086:272B`） | ✅ `AirportItlwm-Tahoe-BE200.kext`（`FIX41` + 自研多 SSID/隐藏扫描补丁），原生 Wi-Fi 菜单、5GHz 80MHz 实测 867 Mbps、国家码 `CN`（AirDrop/AWDL 暂关闭） |
 | **蓝牙** | Intel BE200 USB（`8087:0036` @ `HS06`） | ✅ `IntelBluetoothFirmware` v2.4.0 + `IntelBTPatcher` v2.4.0 + `BlueToolFixup` v2.7.5（固件 `v17222 c17222` 正常开启） |
 | **USB / 拓展坞** | `USBToolBox` + `UTBMap` + `XHCI-LNL.kext` + `HoRNDIS.kext` | ✅ 正常（含 LNL XHCI `8086:A87D` 绑定与 Android USB 共享） |
-| **睡眠唤醒 / 外接显示** | Intel S0ix (`PNP0D80`) / Type-C DP | 🚧 息屏唤醒 100% 正常；整机 S3/S0ix 睡眠唤醒、Type-C 外接显示与 DMC/DC/PSR 省电待攻关 |
+| **睡眠唤醒 / 外接显示** | Intel S0ix (`PNP0D80`) / Type-C DP | 🚧 息屏唤醒与待机省电（DMC v2.29/DC6/PSR1/VCS0 PG）100% 正常；整机 S3/S0ix 睡眠唤醒与 Type-C 外接显示待攻关 |
 
 ### 2. 驱动开发项目与文档索引
 
 | 开发线 | 独立源码仓 / 分支 | 总仓专题文档与补丁 |
 |---|---|---|
-| **Arc 130V 核显 & HybridPM** | [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)（`lnl-130v` @ `5df05d1`） | [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md) · [`DRIVER_DEV_LOG.md`](docs/DRIVER_DEV_LOG.md) · [`REPORT-lnl-gpu-freq-and-throttle.md`](docs/arc130v/REPORT-lnl-gpu-freq-and-throttle.md) · [`HANDOFF-lnl-macos-next.md`](docs/arc130v/HANDOFF-lnl-macos-next.md) |
+| **Arc 130V 核显 & HybridPM** | [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)（`lnl-130v` @ `cd8962a`） | [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md) · [`DRIVER_DEV_LOG.md`](docs/DRIVER_DEV_LOG.md) · [`REPORT-lnl-gpu-freq-and-throttle.md`](docs/arc130v/REPORT-lnl-gpu-freq-and-throttle.md) · [`HANDOFF-lnl-macos-next.md`](docs/arc130v/HANDOFF-lnl-macos-next.md) |
 | **板载音频 (ALC897 + LNL)** | [`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC)（`h3c-megabook14-lnl` @ `82fcf4e`） | [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md) · [`docs/audio/`](docs/audio/) |
 | **磁吸键盘与触控板** | [`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP)（`v1.1.0` @ `867cbfc`） | [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md) · [`docs/patches/voodooinput-terminate.patch`](docs/patches/voodooinput-terminate.patch) |
 | **BE200 Wi-Fi 7 & 蓝牙** | `Ersiter/Eric-AirportItlwm` (`FIX41`) + `Eric-BlueToolFixup` (`v2.7.5`) | [`docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch`](docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch) · [`docs/be200/`](docs/be200/) |
 
-#### 核心里程碑摘要（Arc 130V `8086:64a0` @ `5df05d1`）
-- **Primary GT 20.04 + 跨进程稳定性**：GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + Tile4 + `svpark`；`nvmtl_isync_list` 动态扩容消除 Electron/Chromium 多窗口切换闪屏；`nvmtl_fo_partition` 快路径与 `nvmtl_privpark` mipmap 复用优化启动台与 Dock 动画；Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**，零 `CAT/fault/ban/TDR`。
-- **Media GT 20.00**：VCS0 + HuC `9.4.13` + GSC `cv104.1.0` 冷启自加载，GSCCS0 + PXP 4.3 认证通过，1200 MHz 满频解锁；H.264/HEVC/AV1/VP9 硬解全支持，HEVC VBR 硬编+硬解实测 **`108.8 fps`**。
-- **Xe2_LPD OLED 显示与背光**：`2880×1800 @ 120/60 Hz` HiDPI、硬件光标、10-bit 硬件 Gamma、VRR/LRR、DPMS 息屏唤醒与纯整数 65 点 `x^2.2` 感知背光曲线。
-- **GitHub Actions CI**：锁定 `linux-firmware 20261019` 自动拉取 LNL GuC/HuC/GSC 固件并跑通全套 9 组宿主机单测与 `devices.py`。
+#### 核心里程碑摘要（Arc 130V `8086:64a0` @ `cd8962a`）
+- **Primary GT 20.04 + 共享 Flat-CCS**：GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + **跨进程共享 Tile4 + Flat-CCS（`I915_FORMAT_MOD_4_TILED_LNL_CCS`、`debug.intelxe.surfvram_ccs=1`）** + `svpark`；无需重编 Mesa，全桌面 77/77（100%）命中 `T4C`，6×4K 合成有效带宽 **`+28%–43%`**，`nvmtl_isync_list` 消除窗口切换闪屏，`nvmtl_fo_partition` + `nvmtl_privpark` 优化启动台/Dock 动画；Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**，零 `CAT/fault/ban/TDR/EBUSY`。
+- **Media GT 20.00 + Safari SSV 硬解**：VCS0 + HuC `9.4.13` + GSC `cv104.1.0` 冷启自加载，GSCCS0 + PXP 4.3 认证通过，1200 MHz 满频解锁；H.264/HEVC/AV1/VP9 硬解全支持，HEVC VBR 硬编+硬解实测 **`108.8 fps`**；通过 `nvmtl_companion()` 与一键脚本 `install-safari-ssv.sh` 打通 Safari `WebKit.GPU` 4K H.264 零拷贝硬解（1147 帧 / 0 CPU copy / 0 errors）。
+- **Xe2_LPD OLED 显示、背光与整机省电**：`2880×1800 @ 120/60 Hz` HiDPI、硬件光标、10-bit Gamma、`x^2.2` 感知背光曲线；开机加载 **DMC v2.29**、关闭冗余 `PW_2/PW_B/PW_C`、开启 **DC6 + eDP PSR1 link-off + 空闲 VBLANK 屏蔽 + VCS0 PG (0x1a)**，实测静屏整机功耗从 **`8.9–11.7 W` 降至 `4.0 W`**（1 小时 847 次 DC5/DC6 切换、0 报错）。
+- **GitHub Actions CI**：锁定 `linux-firmware 20261019` 自动拉取 LNL GuC/HuC/GSC 固件并跑通全套 9 组宿主机单测与 `devices.py`，自动打包 `EFI-Kexts.zip`、`macOS-Runtime.zip`（含 `safari-ssv/`）及 `SHA256SUMS.txt`。
 
 ### 3. 仓库目录结构
 
@@ -88,8 +88,7 @@ H3C-MegaBook-Hackintosh/
 ### 5. 已知限制与后续计划
 
 1. **整机 S3/S0ix 睡眠唤醒**：`pmset displaysleepnow` 息屏唤醒 100% 正常；下一步专题攻关 `IntelXe::gpuResume()` LNL GSC/HuC/1200 MHz 重载、Flat-CCS 休眠保存恢复及睡眠后磁吸键盘热拔插复测。
-2. **Safari / WebKit 沙盒加速**：本机 5 项 SSV 前置条件已满足，后续可按需使用 `ssv-install.sh` + `intelxedec-webkit` 打通 Safari 硬件解码与 Metal 合成。
-3. **中长期硬件完善**：LNL DMC 固件与 DC/PSR/Media C6 省电、Type-C 外接显示（Xe2_LPD C10/C20 PHY）、本体汇顶 I2C 触摸屏（`GXTP738`）与部分顶排特殊键映射（`F1`/`F11`/`F12`/闪电键）。
+2. **中长期硬件完善**：Type-C 外接显示（Xe2_LPD C10/C20 PHY + PICA/FIA 完整 modeset）、本体汇顶 I2C 触摸屏（`GXTP738`）与部分顶排特殊键映射（`F1`/`F11`/`F12`/闪电键）。
 
 ### 6. 致谢
 
@@ -116,9 +115,9 @@ H3C-MegaBook-Hackintosh/
 |---|---|---|
 | **Model & Bootloader** | H3C MegaBook 14 (`SU V2.0`, Insyde BIOS `V500R001B01D019`) | ✅ Boots macOS 26.7.3 Tahoe cleanly via OpenCore |
 | **CPU** | Intel Core Ultra 5 228V (Lunar Lake `0xBD`, 4P Lion Cove + 4 LP-E Skymont) | ✅ Adapted `HybridPM.kext` v0.1.7 (unlocks XCPM frequency cap, 4.03 GHz P-core peak, RAPL/PL4 diagnostics) |
-| **iGPU (Primary GT)** | Intel Arc 130V (`8086:64a0`, Xe2_LPG `20.04`) | ✅ `IntelXe.kext` v0.1.7 + `NVMTLDriver` (GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + `nvmtl_privpark`); Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**, zero `CAT/fault/ban/TDR` |
-| **Media Engine (Media GT)** | Xe2_LPM `20.00 rev 4` (VCS0 + HuC `9.4.13` + GSC `cv104.1.0`) | ✅ H.264 / HEVC / AV1 / VP9 VideoToolbox hardware decode + HEVC VBR hardware encode (**`108.8 fps`** measured, 1200 MHz unlocked); pure CLI `ffmpeg` requires preloading `libmtl_preload.dylib` |
-| **Internal Display & Backlight** | 14" EDO OLED `EE00QBA62.A` (`2880×1800 @ 120/60 Hz` eDP DSC, `10..507 nits`) | ✅ `IntelXeFB.kext` v0.1.7: 2.8K HiDPI, 120/60 Hz LRR, hardware cursor, 10-bit hardware Gamma, integer `x^2.2` perceptual backlight curve & `pmset displaysleepnow` wake |
+| **iGPU (Primary GT)** | Intel Arc 130V (`8086:64a0`, Xe2_LPG `20.04`) | ✅ `IntelXe.kext` v0.1.7 + `NVMTLDriver` (GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + **shared Tile4 + Flat-CCS `4_TILED_LNL_CCS`** + `nvmtl_privpark`); 77/77 desktop `T4C` hits, **`+28%–43%`** 6×4K bandwidth, Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**, zero `CAT/fault/ban/TDR` |
+| **Media Engine (Media GT)** | Xe2_LPM `20.00 rev 4` (VCS0 + HuC `9.4.13` + GSC `cv104.1.0`) | ✅ H.264 / HEVC / AV1 / VP9 VideoToolbox hardware decode (incl. Safari SSV 4K zero-copy decode) + HEVC VBR hardware encode (**`108.8 fps`** measured, 1200 MHz unlocked) + `VCS0 PG (0x1a)`; pure CLI `ffmpeg` requires preloading `libmtl_preload.dylib` |
+| **Internal Display, Backlight & Power** | 14" EDO OLED `EE00QBA62.A` (`2880×1800 @ 120/60 Hz` eDP DSC, `10..507 nits`) | ✅ `IntelXeFB.kext` v0.1.7: 2.8K HiDPI, 120/60 Hz LRR, hardware cursor, 10-bit Gamma, `x^2.2` perceptual backlight, **DMC v2.29 + DC6 + eDP PSR1 + idle VBLANK masking** (static idle power **`8.9–11.7 W` → `4.0 W`**) & `pmset displaysleepnow` wake |
 | **Memory** | 32 GB LPDDR5X-8533 (Unified Memory, 16 GB shared VRAM) | ✅ Working |
 | **Battery & Power** | `VirtualSMC` + `SMCBatteryManager` + `ECEnabler` | ✅ Battery percentage & charge status working |
 | **Onboard Audio** | Intel Lunar Lake-M (`8086:a828`) + Realtek ALC897 (Quad Speakers `0x14+0x15` + Internal Mic `0x12`, no 3.5mm jack) | ✅ Custom `AppleALC.kext` v1.9.9 (Layout `26` with factory 10-band APO EQ + `IdleTimeout=0` / Layout `25` flat) + `SimpleHDA.kext` v1.0.2 + `alctcsel=1` (see [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)) |
@@ -126,22 +125,22 @@ H3C-MegaBook-Hackintosh/
 | **Wi-Fi** | Intel Wi-Fi 7 BE200 (`8086:272B`) | ✅ `AirportItlwm-Tahoe-BE200.kext` (`FIX41` + custom multi-SSID/hidden scan patch), native macOS Wi-Fi menu, 5GHz 80MHz 867 Mbps, regulatory domain `CN` (AirDrop/AWDL disabled) |
 | **Bluetooth** | Intel BE200 USB (`8087:0036` @ `HS06`) | ✅ `IntelBluetoothFirmware` v2.4.0 + `IntelBTPatcher` v2.4.0 + `BlueToolFixup` v2.7.5 (firmware `v17222 c17222` loaded & active) |
 | **USB / Docking** | `USBToolBox` + `UTBMap` + `XHCI-LNL.kext` + `HoRNDIS.kext` | ✅ Working (includes LNL XHCI `8086:A87D` binding & Android USB tethering) |
-| **System Sleep / External Display** | Intel S0ix (`PNP0D80`) / Type-C DP | 🚧 Display sleep/wake works 100%; full S3/S0ix sleep-wake, Type-C external display & DMC/DC/PSR power saving WIP |
+| **System Sleep / External Display** | Intel S0ix (`PNP0D80`) / Type-C DP | 🚧 Display sleep/wake & idle power saving (DMC v2.29/DC6/PSR1/VCS0 PG) work 100%; full S3/S0ix sleep-wake & Type-C external display WIP |
 
 ### 2. Driver Repositories & Documentation Index
 
 | Track | Source Repo / Branch | Docs & Patches in This Repo |
 |---|---|---|
-| **Arc 130V GPU & HybridPM** | [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) (`lnl-130v` @ `5df05d1`) | [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md) · [`DRIVER_DEV_LOG.md`](docs/DRIVER_DEV_LOG.md) · [`REPORT-lnl-gpu-freq-and-throttle.md`](docs/arc130v/REPORT-lnl-gpu-freq-and-throttle.md) · [`HANDOFF-lnl-macos-next.md`](docs/arc130v/HANDOFF-lnl-macos-next.md) |
+| **Arc 130V GPU & HybridPM** | [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) (`lnl-130v` @ `cd8962a`) | [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md) · [`DRIVER_DEV_LOG.md`](docs/DRIVER_DEV_LOG.md) · [`REPORT-lnl-gpu-freq-and-throttle.md`](docs/arc130v/REPORT-lnl-gpu-freq-and-throttle.md) · [`HANDOFF-lnl-macos-next.md`](docs/arc130v/HANDOFF-lnl-macos-next.md) |
 | **Onboard Audio (ALC897 + LNL)** | [`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC) (`h3c-megabook14-lnl` @ `82fcf4e`) | [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md) · [`docs/audio/`](docs/audio/) |
 | **Keyboard & Trackpad** | [`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) (`v1.1.0` @ `867cbfc`) | [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md) · [`docs/patches/voodooinput-terminate.patch`](docs/patches/voodooinput-terminate.patch) |
 | **BE200 Wi-Fi 7 & Bluetooth** | `Ersiter/Eric-AirportItlwm` (`FIX41`) + `Eric-BlueToolFixup` (`v2.7.5`) | [`docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch`](docs/patches/0001-wcl-iwx-multi-ssid-hidden-scan.patch) · [`docs/be200/`](docs/be200/) |
 
-#### Key Milestones (Arc 130V `8086:64a0` @ `5df05d1`)
-- **Primary GT 20.04 & Cross-Process Stability**: GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + Tile4 + `svpark`; dynamic `nvmtl_isync_list` expansion eliminates Electron/Chromium window-switch flicker; `nvmtl_fo_partition` fast path and `nvmtl_privpark` mipmap reuse optimize Launchpad/Dock animations; Edge MotionMark 1.3.1 scores **`1335.81 @ 90fps`** with zero `CAT/fault/ban/TDR`.
-- **Media GT 20.00**: Cold-boot auto-load of VCS0 + HuC `9.4.13` + GSC `cv104.1.0`, GSCCS0 + PXP 4.3 authentication, and 1200 MHz unlocked; full H.264/HEVC/AV1/VP9 hardware decode and **`108.8 fps`** HEVC VBR transcode.
-- **Xe2_LPD OLED Display & Backlight**: `2880×1800 @ 120/60 Hz` HiDPI, hardware cursor, 10-bit hardware Gamma, VRR/LRR, DPMS display sleep/wake, and pure-integer 65-point `x^2.2` perceptual backlight curve.
-- **GitHub Actions CI**: Pinned `linux-firmware 20261019` fetching LNL GuC/HuC/GSC firmware and passing all 9 host unit-test suites and `devices.py`.
+#### Key Milestones (Arc 130V `8086:64a0` @ `cd8962a`)
+- **Primary GT 20.04 & Shared Flat-CCS**: GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + **cross-process shared Tile4 + Flat-CCS (`I915_FORMAT_MOD_4_TILED_LNL_CCS`, `debug.intelxe.surfvram_ccs=1`)** + `svpark`; no Mesa rebuild needed, 77/77 (100%) desktop `T4C` hits, **`+28%–43%`** 6×4K compositing bandwidth, `nvmtl_isync_list` window-switch flicker fix, `nvmtl_fo_partition` + `nvmtl_privpark` Launchpad/Dock animation optimizations; Edge MotionMark 1.3.1 scores **`1335.81 @ 90fps`** with zero `CAT/fault/ban/TDR/EBUSY`.
+- **Media GT 20.00 & Safari SSV Decode**: Cold-boot auto-load of VCS0 + HuC `9.4.13` + GSC `cv104.1.0`, GSCCS0 + PXP 4.3 authentication, and 1200 MHz unlocked; full H.264/HEVC/AV1/VP9 hardware decode and **`108.8 fps`** HEVC VBR transcode; `nvmtl_companion()` + one-command `install-safari-ssv.sh` enables zero-copy 4K H.264 hardware decode in Safari `WebKit.GPU` (1147 frames / 0 CPU copies / 0 errors).
+- **Xe2_LPD OLED Display, Backlight & Power Saving**: `2880×1800 @ 120/60 Hz` HiDPI, hardware cursor, 10-bit Gamma, pure-integer 65-point `x^2.2` perceptual backlight curve; **DMC v2.29** boot loading, unused `PW_2/PW_B/PW_C` disabled, **DC6 + eDP PSR1 link-off + idle VBLANK masking + VCS0 PG (0x1a)** enabled by default, cutting static screen power from **`8.9–11.7 W` down to `4.0 W`** (847 DC5/DC6 transitions over 1 h, 0 errors).
+- **GitHub Actions CI**: Pinned `linux-firmware 20261019` fetching LNL GuC/HuC/GSC firmware, passing all 9 host unit-test suites and `devices.py`, and packaging `EFI-Kexts.zip`, `macOS-Runtime.zip` (incl. `safari-ssv/`), and `SHA256SUMS.txt`.
 
 ### 3. Repository Structure
 
@@ -184,8 +183,7 @@ Verified `boot-args`:
 ### 5. Known Limitations & Roadmap
 
 1. **Full System S3/S0ix Sleep & Wake**: `pmset displaysleepnow` display wake works 100%; next focus is `IntelXe::gpuResume()` LNL GSC/HuC/1200 MHz reload, Flat-CCS sleep save/restore, and full sleep/hot-plug validation for `VoodooUSBPTP`.
-2. **Safari / WebKit Sandbox Acceleration**: All 5 SSV prerequisites are met; `ssv-install.sh` + `intelxedec-webkit` can optionally be installed into the sealed system volume to enable hardware acceleration in Safari.
-3. **Long-Term Hardware Items**: LNL DMC firmware and DC/PSR/Media C6 power states, Type-C external display (Xe2_LPD C10/C20 PHY), onboard Goodix I2C touchscreen (`GXTP738`), and extra top-row key mappings (`F1`/`F11`/`F12`/lightning key).
+2. **Long-Term Hardware Items**: Type-C external display (Xe2_LPD C10/C20 PHY + PICA/FIA full modeset), onboard Goodix I2C touchscreen (`GXTP738`), and extra top-row key mappings (`F1`/`F11`/`F12`/lightning key).
 
 ### 6. Acknowledgements
 

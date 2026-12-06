@@ -125,14 +125,14 @@
 
 | # | 任务 | 收益 | 工作量 | 风险 | 状态 | 备注 / 当前进展 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Safari / WebKit 硬解开关 | B 站 / YouTube 等网页视频走 VCS0 硬解（H.264 / HEVC / AV1 / VP9），降 CPU 占用与发热 | 极小（几分钟） | 低 | ⬜ 待做 | 与 #8 绑定：实测 `com.apple.WebKit.GPU` 沙盒拒绝加载 `/Library/GPUBundles`，必须先完成 #8（SSV 系统卷安装），再建 `/Library/GPUBundles/nvmtl/intelxedec-webkit` |
+| 1 | Safari / WebKit 硬解开关 | B 站 / YouTube 等网页视频走 VCS0 硬解（H.264 / HEVC / AV1 / VP9），降 CPU 占用与发热 | 极小（几分钟） | 低 | ✅ 已完成 | `NVMTLDevice.m` 改用 `nvmtl_companion()` + SSV bundle 内置 `@loader_path` 解码库 + `intelxedec-webkit`；实测 Safari 4K H.264 直解 1147 帧 / 0 CPU copy / 0 errors，`VCS0` 中断 `3172` |
 | 2 | 硬件视频编码验证（`libintelxevenc`） | 录屏、导出视频、投屏走 VCS0 硬件编码（H.264 / HEVC） | 极小（几分钟） | 低 | ✅ 已完成 | `vtencq` 实测 HEVC VBR 硬编 + HEVC 硬解 `60/60 ok`，解锁 1200 MHz 后达 `108.8 fps` |
 | 3 | 休眠唤醒（Sleep / Wake）实测与修复 | 确认合盖睡眠 → 唤醒后桌面、OLED 亮度、硬光标、Flat-CCS、HuC/GSC/VCS0 硬解全部正常恢复 | 小–中 | 中 | ⬜ 待做 | 唤醒代码已预埋，但 Flat-CCS 休眠保存/恢复（M4）与 HuC/GSC 唤醒重载尚未实机验收 |
 | 4 | LNL GSC + HuC 加载与认证 | 补齐 HEVC（H.265）硬解、解锁 Media GT 1200 MHz 满频、启用 Media C6 省电 | 中–大 | 中 | ✅ 核心已完成（`5ca1c0c`） | HuC 9.4.13 + GSC cv104.1.0 冷启动自加载、GSCCS0 + PXP 4.3 双重认证、HEVC 硬解/VBR 硬编与 1200 MHz 满频全部实测通过；仅剩 **Media C6 省电驻留** 归入 #7 省电项 |
-| 5 | 共享 IOSurface Tile4 + Flat-CCS | 跨进程桌面合成开启压缩，进一步降低 2.8K 120Hz 内存带宽占用 | 大 | 中 | ⬜ 待做 | 已开共享 Tile4（未压缩）；开启跨进程 Flat-CCS 压缩需配 meson/ninja 重编 Mesa ANV（`libvulkan_intel.dylib`） |
+| 5 | 共享 IOSurface Tile4 + Flat-CCS | 跨进程桌面合成开启压缩，进一步降低 2.8K 120Hz 内存带宽占用 | 中 | 中 | ✅ 已完成 | **无需重编 Mesa**（实测上游 0.1.7 ANV 原生支持 `I915_FORMAT_MOD_4_TILED_LNL_CCS`）；内核 `xe_flatccs.h` / `xe_core.cpp` / `IntelXe.cpp` + `nvmtl_vk.c` 实现沙盒安全 `OPT_IN_SV_CCS` / `QUERY_SV_CCS` 握手、PAT 12 绑定与 `XY_BLOCK_COPY_BLT` 透明 page-off/page-on；冷启全桌面 **77/77（100%）** 实时 Tile4 命中 `T4C`（含沙盒 Electron/Edge/Safari），6×4K 合成有效带宽 **`+28%–43%`**，像素 0 误差，`CAT/fault/ban/EBUSY = 0`（`flatccs_test` 491 项全过） |
 | 6 | LNL 外接显示器（Type-C DP / HDMI） | 支持扩展屏 / 外接高刷显示器输出 | 很大（千行级） | 中–高 | ⬜ 待做 | 需实现 Xe2_LPD C10/C20 PHY、PICA/FIA、CDCLK 与完整 modeset |
-| 7 | LNL DMC 固件 + DC 状态 / PSR / Media C6 省电 | 显著降低内屏亮屏待机功耗、提升电池续航 | 大 | 中–高 | ⬜ 待做 | 需加载 `xe2lpd_dmc.bin` 并接入 Display 20.00 DC/PSR 状态机，顺带收尾 Media GT C6 驻留 |
-| 8 | Safari SSV 补丁（系统卷安装） | 打通 Safari `WebKit.GPU` Metal 网页渲染、WebGL/WebGPU 与 #1 视频硬解 | 极小 | 低 | ⬜ 待做 | 实测本机 5 项前置条件（`SecureBootModel=Disabled`、`csr=0x803`、FileVault 关、AMFI 放宽、原厂密封快照）已全部满足，可用 `user/tools/ssv-install.sh` 一次性封入含最新闪屏修复的 `NVMTLDriver` |
+| 7 | LNL DMC 固件 + DC 状态 / PSR / Media C6 省电 | 显著降低内屏亮屏待机功耗、提升电池续航 | 大 | 中–高 | ✅ 已完成 | 内嵌 `xe2lpd_dmc.bin v2.29`、关无用 `PW_2/PW_B/PW_C`（`0xfc0f -> 0x0c03`）、默认开启 DC6 + eDP PSR1 link-off + 空闲 VBLANK 动态屏蔽 + Media 20.00 `VCS0 PG (0x1a)`；1 小时实测静屏功耗从 `8.9–11.7 W` 降至 **`4.0 W`**（`GT 0.0 W`，`54 °C`，847 次 DC5/DC6 切换、0 报错） |
+| 8 | Safari SSV 补丁（系统卷安装） | 打通 Safari `WebKit.GPU` Metal 网页渲染、WebGL/WebGPU 与 #1 视频硬解 | 极小 | 低 | ✅ 已完成 | 已封装一键脚本 `user/tools/install-safari-ssv.sh` 并集成进 CI `macOS-Runtime.zip`（含预改写 `@loader_path` 解码库与 `sigcheck`，目标机器零 CLT 依赖，一条命令 `--apply` + 重启即可） |
 | 9 | 推送到 GitHub（`origin/lnl-130v`） | 同步所有已验证成果到远程仓库 | 极小 | 无 | ✅ 已完成 | `6ba08a3` + `4fed5ca` + `5ca1c0c` + `dcb1d2a` 已全部推送至 `origin/lnl-130v` |
 
 ### 原表外已顺手完成的稳定性修复
