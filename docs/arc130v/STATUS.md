@@ -9,14 +9,14 @@
 
 ## 1. 当前进度与状态摘要
 
-- **最新 Commit**：`cd8962a`（`origin/lnl-130v`，已合入 Safari 一键 SSV 硬解包、Xe2_LPD DMC v2.29 / DC6 / eDP PSR1 / Media VCS0 PG 省电优化，以及 **跨进程共享 IOSurface Tile4 + Flat-CCS 压缩** `4_TILED_LNL_CCS`）
+- **最新 Commit**：`da41c0c`（`origin/lnl-130v`，标签 `v0.1.7-lnl.2`，已合入 Safari 一键 SSV 硬解包、Xe2_LPD DMC v2.29 / DC6 / eDP PSR1 / Media VCS0 PG 省电优化，以及 **跨进程共享 + 沙盒私有 Flat-CCS 压缩**）
 - **核心版本**：`IntelXe.kext` `0.1.7`（含共享 Flat-CCS `surfvram_ccs=1` + Media VCS0 PG）· `IntelXeFB.kext` `0.1.7`（含 DMC v2.29 + DC6 + PSR1）· `HybridPM.kext` `0.1.7` · `NVMTLDriver`（含 `3d5bd1f` + Safari `nvmtl_companion` + 沙盒安全 `OPT_IN_SV_CCS` / `QUERY_SV_CCS`）
 - **核心状态总览**：**桌面 Metal 硬件加速、2.8K 120Hz OLED 显示与亮度、全格式视频硬解/硬编（含 Safari 4K 零拷贝硬解）、跨进程合成稳定性均已达成日常可用（零 `CAT/fault/ban/TDR` 报错）**
 
 ### 已完成并实机冷启验证的功能
 | 模块 | 状态 | 关键提交与实测指标 |
 | --- | --- | --- |
-| Primary GT 20.04 + Metal 桌面合成与共享 Flat-CCS | ✅ 稳定 | GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + **跨进程共享 Tile4 + Flat-CCS（`I915_FORMAT_MOD_4_TILED_LNL_CCS`、默认开启 `debug.intelxe.surfvram_ccs=1`）** + `svpark`；无需重编 Mesa，全桌面 77/77（**100%**）实时 Tile4 命中 `T4C`（含沙盒 Electron/Edge/Safari），6×4K 合成有效带宽提升 **`+28%–43%`**（`57.9–62.0` vs `43.3–45.2 GB/s`），CPU page-off 像素 0 误差；Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**；`CAT/fault/ban/TDR/EBUSY = 0` |
+| Primary GT 20.04 + Metal 桌面合成与共享/私有 Flat-CCS | ✅ 稳定 | GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + **跨进程共享 Tile4 + Flat-CCS（`I915_FORMAT_MOD_4_TILED_LNL_CCS`、默认开启 `debug.intelxe.surfvram_ccs=1`）** + **沙盒安全私有 Flat-CCS（`QUERY_IGPU_CCS`）** + `svpark`；无需重编 Mesa，全桌面 **100%** 实时 Tile4 命中 `T4C` 且沙盒浏览器/Electron 私有渲染目标同步命中 Flat-CCS，6×4K 合成有效带宽提升 **`+28%–43%`**（`57.9–62.0` vs `43.3–45.2 GB/s`），像素 0 误差；Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**；`CAT/fault/ban/TDR/EBUSY = 0` |
 | Media GT 20.00（硬解 + 硬编 + 1200 MHz） | ✅ 稳定 | `6ba08a3` + `4fed5ca` + `5ca1c0c`：VCS0 + HuC `9.4.13` + GSC `cv104.1.0` 冷启自加载，GSCCS0 + PXP 4.3 认证通过；解锁 1200 MHz 满频与 `vcs_flush_ccs=7`；HEVC VBR 硬编+硬解实测 **`108.8 fps`**；H.264 / HEVC / AV1 / VP9 硬解全支持，Edge B 站 4K60 无花点 |
 | OLED 2.8K 120Hz 显示、背光与 Display 20.00 省电 | ✅ 稳定 | `f5b36c0` + `xe2lpd_dmc.bin v2.29`：2880×1800 @ 120/60 Hz HiDPI、硬件光标、10-bit Gamma、`x^2.2` 感知背光；开机加载 DMC v2.29、关闭无用 `PW_2/PW_B/PW_C`（`CTL2: 0xfc0f -> 0x0c03`）、默认开启 **DC6 + eDP PSR1 link-off + 空闲 VBLANK 动态屏蔽** + Media 20.00 `VCS0 PG (0x1a)`；实测静屏功耗从 **`8.9–11.7 W` 降至 `4.0 W`**（`GT 0.0 W`，`54 °C`，1 小时 847 次 DC5/DC6 切换、0 报错） |
 | 跨进程多窗口防闪屏 | ✅ 稳定 | `dcb1d2a`：`nvmtl_isync_list` 64 槽内联 + 动态扩容，根治 `surfvram=2` 下切换窗口时 Electron/Chromium（Antigravity/QQ/网易云）背景层闪屏 |
@@ -167,7 +167,7 @@
 | `/Users/yuanshuai/Desktop/intel-arc130v/docs/handoffs/HANDOFF-lnl-perf-and-m4.md` | `docs/arc130v/HANDOFF-lnl-perf-and-m4.md` | 性能调优与 Flat-CCS（M4）实现记录 |
 
 ### 源码与补丁参考路径（按需查阅，不建议整仓拷贝进总仓）
-- 驱动开发子仓（`origin/lnl-130v` @ `cd8962a`）：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver`
+- 驱动开发子仓（`origin/lnl-130v` @ `da41c0c` / `v0.1.7-lnl.2`）：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver`
 - GitHub Actions CI 工作流：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver/.github/workflows/build-kext.yml`
 - 本地 EFI 干净备份快照：`/Users/yuanshuai/Desktop/intel-arc130v/backups/oc-snapshot-20261205`
 - 关键回滚备份目录：`/Users/yuanshuai/Desktop/intel-arc130v/backups`（含 `IntelXeFB.kext.bak.pre_hwcursor`、`IntelXeFB.kext.bak.pre_blgamma`）与 `/Library/GPUBundles/NVMTLDriverLib.bundle/Contents/MacOS/NVMTLDriver.bak.pre_anim`
