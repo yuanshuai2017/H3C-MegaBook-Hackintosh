@@ -1,6 +1,6 @@
 # Intel Arc 130V（Lunar Lake `8086:64a0`）驱动项目状态汇总
 
-> **更新日期**：2026-12-06  
+> **更新日期**：2026-12-07  
 > **目标硬件**：H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`）· Intel Core Ultra 5 228V（Lunar Lake `model 0xBD`，4P + 4 LP-E，32 GB LPDDR5X-8533）· Intel Arc 130V（Xe2_LPG Graphics `20.04` / Media `20.00 rev 4` / Display `20.00`）· 14" EDO OLED `2880×1800 @ 120/60 Hz`（eDP DSC，`10..507 nits`）  
 > **目标系统**：macOS 26.7.3 Tahoe（`Darwin 25.6.0`），SMBIOS `MacBookPro16,2`  
 > **驱动子仓**：`https://github.com/yuanshuai2017/intel-gpu-macos-driver`（分支 `lnl-130v`，仅推送 `origin`，禁止推送 `upstream`）
@@ -9,37 +9,37 @@
 
 ## 1. 当前进度与状态摘要
 
-- **最新 Commit**：`ca6e41a`（`origin/lnl-130v`，已合入 **S0 Deep Idle / PCI D0 休眠唤醒显卡适配**、Safari 一键 SSV 硬解包、Xe2_LPD DMC v2.29 / DC6 / eDP PSR1 / Media VCS0 PG 省电优化、**跨进程共享 + 沙盒私有 Flat-CCS 压缩**，以及 **`metal2vulkan` WebGL2 阴影着色器修复**）
-- **核心版本**：`IntelXe.kext` `0.1.7`（含 S0 Deep Idle D0 休眠唤醒 + 共享 Flat-CCS `surfvram_ccs=1` + Media VCS0 PG）· `IntelXeFB.kext` `0.1.7`（含 LNL `powerEvent(1/2)` + DMC v2.29 + DC6 + PSR1）· `HybridPM.kext` `0.1.7` · `NVMTLDriver`（含 `3d5bd1f` + Safari `nvmtl_companion` + 沙盒安全 `OPT_IN_SV_CCS` / `QUERY_SV_CCS`）
-- **核心状态总览**：**桌面 Metal 硬件加速、2.8K 120Hz OLED 显示与亮度、全格式视频硬解/硬编（含 Safari 4K 零拷贝硬解）、跨进程合成稳定性、以及 S0 Deep Idle 整机休眠与电源键秒醒均已达成日常可用（零 `CAT/fault/ban/TDR` 报错）**
+- **最新 Commit**：`4175003`（`origin/lnl-130v`，同步 `origin/pr/lunar-lake` @ `e4c5406`；已合入 **Display 20.00 完整 DC9 + eDP C10 PHY/DSC 1.2/PPS0 睡眠断电与唤醒 modeset + `GFX0` PCI D3hot 默认开启**、OLED Intel HDR OUI 唤醒背光修复、亮屏 `bootPsr=0` 根治下半屏偶发闪花、Safari 一键 SSV 硬解包、跨进程共享 + 沙盒私有 Flat-CCS 压缩，以及 `metal2vulkan` WebGL2 阴影着色器修复）
+- **核心版本**：`IntelXe.kext` `0.1.7`（含 `GFX0` PCI D3hot 默认开启 + 休眠前 `XE2_GLOBAL_INVAL` + GT0 RC6 / Media MC6 100% 休眠遥测 + 共享 Flat-CCS `surfvram_ccs=1` + Media VCS0 PG）· `IntelXeFB.kext` `0.1.7`（含 Phase 4 Display 20.00 DC9 + eDP C10 PHY / DSC 1.2 / PPS0 / Intel OUI OLED 背光恢复 + DMC v2.29 + DC6 + 亮屏默认 `psr=0` 零闪花）· `HybridPM.kext` `0.1.7` · `NVMTLDriver`（含 `3d5bd1f` + Safari `nvmtl_companion` + 沙盒安全 `OPT_IN_SV_CCS` / `QUERY_SV_CCS`）
+- **核心状态总览**：**桌面 Metal 硬件加速、2.8K 120Hz OLED 显示与亮度、全格式视频硬解/硬编（含 Safari 4K 零拷贝硬解）、跨进程合成稳定性、以及 S0 Deep Idle + Display DC9 + `GFX0` PCI D3hot 完整休眠秒醒均已达成日常可用（零 `CAT/fault/ban/TDR`，GPU/Display 侧 14 组 LNL PMC 门控位全部变 `1` 清零）**
 
 ### 已完成并实机冷启验证的功能
 | 模块 | 状态 | 关键提交与实测指标 |
 | --- | --- | --- |
 | Primary GT 20.04 + Metal 桌面合成与共享/私有 Flat-CCS | ✅ 稳定 | GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + **跨进程共享 Tile4 + Flat-CCS（`I915_FORMAT_MOD_4_TILED_LNL_CCS`、默认开启 `debug.intelxe.surfvram_ccs=1`）** + **沙盒安全私有 Flat-CCS（`QUERY_IGPU_CCS`）** + `svpark`；无需重编 Mesa，全桌面 **100%** 实时 Tile4 命中 `T4C` 且沙盒浏览器/Electron 私有渲染目标同步命中 Flat-CCS，6×4K 合成有效带宽提升 **`+28%–43%`**（`57.9–62.0` vs `43.3–45.2 GB/s`），像素 0 误差；Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**；`CAT/fault/ban/TDR/EBUSY = 0` |
 | Media GT 20.00（硬解 + 硬编 + 1200 MHz） | ✅ 稳定 | `6ba08a3` + `4fed5ca` + `5ca1c0c`：VCS0 + HuC `9.4.13` + GSC `cv104.1.0` 冷启自加载，GSCCS0 + PXP 4.3 认证通过；解锁 1200 MHz 满频与 `vcs_flush_ccs=7`；HEVC VBR 硬编+硬解实测 **`108.8 fps`**；H.264 / HEVC / AV1 / VP9 硬解全支持，Edge B 站 4K60 无花点 |
-| OLED 2.8K 120Hz 显示、背光与 Display 20.00 省电 | ✅ 稳定 | `f5b36c0` + `xe2lpd_dmc.bin v2.29`：2880×1800 @ 120/60 Hz HiDPI、硬件光标、10-bit Gamma、`x^2.2` 感知背光；开机加载 DMC v2.29、关闭无用 `PW_2/PW_B/PW_C`（`CTL2: 0xfc0f -> 0x0c03`）、默认开启 **DC6 + eDP PSR1 link-off + 空闲 VBLANK 动态屏蔽** + Media 20.00 `VCS0 PG (0x1a)`；实测静屏功耗从 **`8.9–11.7 W` 降至 `4.0 W`**（`GT 0.0 W`，`54 °C`，1 小时 847 次 DC5/DC6 切换、0 报错） |
+| OLED 2.8K 120Hz 显示、背光与 Display 20.00 省电 | ✅ 稳定 | `f5b36c0` + `e0ba73e` + `4175003`：2880×1800 @ 120/60 Hz HiDPI、硬件光标、10-bit Gamma、`x^2.2` 感知背光；开机加载 `xe2lpd_dmc.bin v2.29`、关闭无用 `PW_2/PW_B/PW_C`（`CTL2: 0xfc0f -> 0x0c03`）、默认开启 **DC6 + 空闲 VBLANK 动态屏蔽** + Media 20.00 `VCS0 PG (0x1a)`；亮屏 eDP PSR1 默认设为 `0`（根治 120 Hz DSC OLED `DPCD 0x0071=0x00` 下 PSR1 Link-Off 高频退出重训引发的偶发下半屏闪花，仍支持 `intelxefb_psr=1/2` 且自动使用 `2500µs` 安全训练时序）；支持完整 C10 PHY + 2-engine DSC 1.2 + PPS0 运行期/休眠 modeset（`debug.intelxefb_link=0/3`，0 MsgBus 错误、0 underrun） |
 | 跨进程多窗口防闪屏与 WebGL2 着色器修复 | ✅ 稳定 | `dcb1d2a`：`nvmtl_isync_list` 64 槽内联 + 动态扩容，根治 `surfvram=2` 下切换窗口时 Electron/Chromium（Antigravity/QQ/网易云）背景层闪屏；`metal2vulkan` 修复 `array<sampler, 1>` 与 helper 内联 `splat (...)`，解决 ANGLE Metal WebGL2 Three.js 阴影贴图（`agenthud.cn` 等）`GL_CONTEXT_LOST_KHR` 白屏 |
 | 启动台 & Dock 动画流畅度优化 | ✅ 稳定 | `3d5bd1f`：`nvmtl_fo_partition` 轴对齐四边形快路径 + 16-tri SSE2 超包围盒（`quad128` 6.7× / `grid16x8` 10.1× / 曲面网格 2.4× 提速）；`nvmtl_privpark` 支持 `1..16` 级 mipmap 私有渲染目标复用，消除 Tahoe 毛玻璃每帧 BO/CCS/TLB 抖动 |
 | Safari Metal + 4K 硬件视频解码 | ✅ 稳定 | `NVMTLDevice.m` 改用 `nvmtl_companion()` 加载 SSV 内解码库 + `nvmtl_vk.c` 沙盒拒绝缓存；一键脚本 `user/tools/install-safari-ssv.sh`（CI 自动打包预改写 `@loader_path` 解码库与 `sigcheck`）；实测 `com.apple.WebKit.GPU` 4K H.264 Vulkan Video 直解 **1147 帧 / 0 CPU copy / 0 errors**，`VCS0` 中断 `3172`，`CAT/fault/ban/TDR = 0` |
-| S0 Deep Idle 整机休眠唤醒（PCI D0） | ✅ 稳定 | `ca6e41a`：配合 XNU 原生 Deep Idle（`IOPMSystemSleepType = 7`）+ `S0ixStandby.kext v0.6.22`，保持 `GFX0` PCI D0 不断电；`IntelXe` 补齐 Media GT1 GuC 软复位、门控 BMG 专属 `Wa_16023588340`、D0 保留 WOPCM 下 `hucUpload()` 跳过重复 DMA、唤醒重载 GT0/Media GuC + HuC/GSC + 1200 MHz；`IntelXeFB` 实现 LNL `powerEvent(1/2)` 与同步 `resumeDisplayLnl()`（停翻页/退 PSR1/关背光/留 DC6 → 唤醒重写 PTE/校验重装 DMC v2.29 + DC6/恢复 Gamma、光标、背光与 `fVblMasked`）；实测 **AC 连续 3 次（10s/107s/79s）+ 纯电池合盖 31s → 开盖唤醒全通过**（`Sleep count = 4`, `suspends 4 / resumes 4 / device resume 0`, 电源键 `0.71–0.72 s` 秒醒，`GT0 RC6 = 26%`、`Media MC6 = 99%`、`forcewake ack = 0x0`、`dc5_cnt 123 -> 172`、VCS0 硬解与 100% Tile4/Flat-CCS 完好，零 `CAT/fault/ban/TDR`）；已知小抛光项：开盖亮屏瞬间偶发 1 帧局部方框闪花屏后立即恢复正常（待后续抛光背光开启与首帧/光标/vblank latch 时序） |
+| S0 Deep Idle 整机休眠唤醒（Phase 4 DC9 + `GFX0` PCI D3hot） | ✅ 稳定 | `ca6e41a` + `a72f23e` + `4175003`：配合 XNU 原生 Deep Idle（`IOPMSystemSleepType = 7`）+ `S0ixStandby.kext`；**默认开启 Display 20.00 DC9（`debug.intelxefb_dc9=1`，可由 `intelxefb_dc9=0` 退回 S0i2.1）+ `GFX0` PCI D3hot（`debug.intelxe.suspend_d3hot=1`，门控 `No_Soft_Reset==1` 且可由 `intelxe_suspend_d3hot=0` 退回）**；`IntelXe` 休眠前执行 `XE2_GLOBAL_INVAL (0xb404)` 刷净 L2/L3/Flat-CCS、软复位 GT0 + Media GT1 GuC 并入 D3hot，唤醒切回 D0 重载 GT0/Media GuC + HuC/GSC + 1200 MHz；`IntelXeFB` + `IntelXeLink` 完整下电 Pipe A / 2-engine DSC 1.2 / C10 PHY / eDP `PPS0`（含 500 ms T12 保护）/ CDCLK / DBUF / `PW_A` / `PW_1` / `PICA` 进入 DC9（`PW_CTL2=0x0`、`DC_STATE_EN=0x8`、`PICA=0x0`），唤醒全套恢复并重写 Intel Source OUI `{0x00, 0xAA, 0x01}` 至 `DPCD 0x0300` 保证 OLED 亮度调节正常；实测 **连续 7 次 DC9 + D3hot 休眠/唤醒全通过**（含冷启默认验收，`err=0/0/0`、`WakeTime 0.50–0.67 s`、`GT0 RC6 100% (c0->c3)`、`Media MC6 100% (c0->c15)`、`PMCSR 0x0008->0x000b->0x0008`、OLED 亮度 0 错误、零下半屏闪花、零 `CAT/fault/ban/TDR`）；**GPU/Display 侧 14 组 LNL PMC 位全部变 `1`**（`DISP_PGA`、`DISP_PSF`、`D2D_NOC_CFI`、`DDI_PLL_OFF`、`SAF_PLL_OFF`、`FABRIC_PLL_OFF`、`AON4_OFF`、`AON3_SPL_OFF` 均已清零） |
 | CPU 混合核电源管理 | ✅ 稳定 | `HybridPM.kext`（`0xBD` Lunar Lake P+LP-E 核支持）+ `idlehalt=0` |
 | GitHub Actions CI | ✅ 全绿 | 锁定 `linux-firmware 20261019`、自动拉取 LNL GuC/HuC/GSC、跑全套 9 组宿主机单测与 `devices.py`、自动打包 `EFI-Kexts.zip` + `macOS-Runtime.zip`（含一键 `safari-ssv/` 安装包）+ `SHA256SUMS.txt` |
 
 ### 已知问题与限制
-1. **S0 Deep Idle 阶段 2 睡眠功耗与 `SLP_S0` 阻断排查（进行中）**：
-   - 整机 Deep Idle 休眠/唤醒与显卡/显示恢复均已 **100% 验证通过**（3× 连续睡/醒 `0.71–0.72 s` 秒醒，零报错）。
-   - 当前阶段 1（AC 插电 + 外接多路 USB + `GFX0` 保持 PCI D0）下 `S0ixStandby` 读到 `SLP_S0 residency = 0 us`，后续将与 S0/ACPI 侧联调阶段 2（拔电源/拔外设测电池睡眠掉电率与 LNL `SLP_S0` 阻断项）。
+1. **S0 Deep Idle 平台侧 S0i2.2 剩余阻断项（已移交 S0/ACPI 会话）**：
+   - GPU / Display 侧已 100% 完成（Phase 4 DC9 + `GFX0` PCI D3hot 默认开启，14 组 LNL PMC 映射中所有 GPU/Display 相关位全部变 `1`）。
+   - 剩余 `0` 位均为平台侧 ACPI / TCSS / USB：`Map[2]/Map[3]` 中的 `TCSS_PGD0 / FIA_*`、`00:07.0 / 00:07.1 / 00:14.2 / 00:1c.0 / 00:1c.4`（休眠期仍停 `D0` / `CLKREQ off`）、`USB2_PLL_OFF`，连带挡住 `XTAL_AGGR_OFF / SOC_PLL_OFF / FILTER_PLL_OFF / AON3_OFF / AON5_OFF`；另发现 ACPI `_SB.PC00.LPCB.A_EC.LID0._LID -> ECRD` 报 `AE_AML_OPERAND_TYPE (found [Device])` 导致合盖未上报 `AppleClamshellState`。
 2. **Safari / WebKit 硬解与 Metal 加速（✅ 已完成，可选一键 SSV 安装）**：
    - 已修复 `NVMTLDevice.m` 写死 `/Library/GPUBundles` 路径的问题并在 SSV bundle 中打包 `@loader_path` 解码库；其他机器仅需 `sudo ./safari-ssv/install-safari-ssv.sh --apply` + 重启即可启用（macOS OTA 系统更新后需重跑一次）。
 3. **命令行 `ffmpeg` / VideoProc 首次 VideoToolbox 探测**：
    - 因 macOS 15/26 限制第三方 `/Library/Video/Plug-Ins` 签名，编解码器在 `NVMTLDriver` 加载时动态注册；纯 CLI 进程首帧需预加载 `libmtl_preload.dylib` 提前触发 `MTLCreateSystemDefaultDevice()`（GUI 应用如 OBS/Edge/QuickTime/IINA 无此问题）。
-4. **外接显示器（Type-C DP / HDMI）**：尚未实现（Xe2_LPD C10/C20 PHY + PICA/FIA 完整 modeset）。
+4. **外接显示器（Type-C DP / HDMI）**：尚未实现（Xe2_LPD C20 PHY + PICA/FIA 完整 modeset；内部 eDP C10 PHY + DSC 1.2 modeset 已在 `4175003` 实现）。
 5. **共享 IOSurface Tile4 + Flat-CCS 压缩（✅ 已完成）**：默认开启（`debug.intelxe.surfvram_ccs=1`，支持运行期 `=0` 或 `-intelxe_nosurfvramccs` 关闭）；复用上游 0.1.7 Mesa ANV 原生 `I915_FORMAT_MOD_4_TILED_LNL_CCS` 能力，无需重编 Mesa。
 
 ### 下一步计划
-1. 配合 S0/ACPI 侧推进 **阶段 2 电池睡眠功耗与 `SLP_S0` 阻断排查**。
-2. 中长期：**Type-C 外接显示（Xe2_LPD C10/C20 PHY）**。
+1. 切回 S0/ACPI 会话：修复 `_LID -> ECRD` ACPI 报错、压低剩余平台侧 `TCSS/FIA/PCIe/USB2` 位以解锁 `S0i2.2`，并跑 `lid-power-test.sh` 实测 DC9 后的 10 分钟纯电池休眠瓦数。
+2. 中长期：**Type-C 外接显示（Xe2_LPD C20 PHY + FIA）**。
 
 ---
 
@@ -168,7 +168,7 @@
 | `/Users/yuanshuai/Desktop/intel-arc130v/docs/handoffs/HANDOFF-lnl-perf-and-m4.md` | `docs/arc130v/HANDOFF-lnl-perf-and-m4.md` | 性能调优与 Flat-CCS（M4）实现记录 |
 
 ### 源码与补丁参考路径（按需查阅，不建议整仓拷贝进总仓）
-- 驱动开发子仓（`origin/lnl-130v` @ `0126332`）：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver`
+- 驱动开发子仓（`origin/lnl-130v` @ `4175003`，`origin/pr/lunar-lake` @ `e4c5406`）：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver`
 - GitHub Actions CI 工作流：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver/.github/workflows/build-kext.yml`
 - 本地 EFI 干净备份快照：`/Users/yuanshuai/Desktop/intel-arc130v/backups/oc-snapshot-20261205`
 - 关键回滚备份目录：`/Users/yuanshuai/Desktop/intel-arc130v/backups`（含 `IntelXeFB.kext.bak.pre_hwcursor`、`IntelXeFB.kext.bak.pre_blgamma`）与 `/Library/GPUBundles/NVMTLDriverLib.bundle/Contents/MacOS/NVMTLDriver.bak.pre_anim`

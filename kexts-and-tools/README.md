@@ -6,10 +6,10 @@
 
 | 路径 | 来源 / 版本 | 说明 |
 |---|---|---|
-| `Library/Extensions/IntelXeFB.kext` | `lnl-130v @ ca6e41a` (`v0.1.7`) | Xe2_LPD Display `20.00`：eDP DSC 120/60 Hz LRR、HiDPI、硬件光标、`x^2.2` 整数背光、10-bit Gamma、DMC v2.29 + DC6 + PSR1 link-off 与 LNL S0 Deep Idle `powerEvent`/`resumeDisplayLnl` |
+| `Library/Extensions/IntelXeFB.kext` | `lnl-130v @ 4175003` (`v0.1.7`) | Xe2_LPD Display `20.00`：eDP C10 PHY / DSC 1.2 / PPS0 完整 DC9 睡眠与唤醒 modeset、Intel OUI 背光恢复、120/60 Hz LRR、HiDPI、硬件光标、`x^2.2` 背光、DMC v2.29 + DC6 + 亮屏默认 `psr=0` 零闪花 |
 | `Library/Extensions/NMXAccel.kext` | `lnl-130v` | Lunar Lake `8086:64a0` IOAccelerator 桥接、统一内存 16 GB 显存、硬件翻页 |
 | `Library/Extensions/NMXAGDC.kext` | `lnl-130v` | AGDC 桥接与 Pipe Gamma |
-| `Library/GPUBundles/NVMTLDriverLib.bundle` | `lnl-130v @ ca6e41a` | Metal 用户态插件、`NVMTLDriver`（动画优化/Safari `nvmtl_companion`/共享+私有 `Flat-CCS`）与 `libnvmtl_translate.dylib`（WebGL2 `PCFShadowMap` 修复；**已排除超过 100 MB 的 `libLLVM.dylib`**） |
+| `Library/GPUBundles/NVMTLDriverLib.bundle` | `lnl-130v @ 4175003` | Metal 用户态插件、`NVMTLDriver`（动画优化/Safari `nvmtl_companion`/共享+私有 `Flat-CCS`）与 `libnvmtl_translate.dylib`（WebGL2 `PCFShadowMap` 修复；**已排除超过 100 MB 的 `libLLVM.dylib`**） |
 | `Library/GPUBundles/nvmtl/` | `lnl-130v` | Mesa ANV Vulkan (`libvulkan_intel.dylib`, `intel_icd.json`) 及 VideoToolbox 硬解/硬编插件 (`libintelxeav1dec.dylib`, `libintelxevenc.dylib`, `libavcodec.63.dylib`, `libavutil.61.dylib`) |
 | `SimpleHDA-HAL-1.0.2.pkg` | `SimpleHDA v1.0.2` | macOS 26 Tahoe CoreAudio HAL 音频恢复安装包 |
 | `BlueToolFixup-2.7.5-Release.zip` | `Eric-BlueToolFixup v2.7.5` | BE200 / AirPods FastConnect 蓝牙协议栈修复归档 |
