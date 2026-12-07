@@ -26,11 +26,11 @@
 | **内存** | 32 GB LPDDR5X-8533（统一内存，16 GB 显存共享） | ✅ 正常 |
 | **电池与电源** | `VirtualSMC` + `SMCBatteryManager` + `ECEnabler` | ✅ 电量/充放电状态正常 |
 | **板载音频** | Intel Lunar Lake-M (`8086:a828`) + Realtek ALC897（四扬声器 `0x14+0x15` + 内置麦 `0x12`，无 3.5mm 口） | ✅ 定制 `AppleALC.kext` v1.9.9（Layout `26` 内置原厂 10 段 APO EQ + `IdleTimeout=0` / Layout `25` 平直）+ `SimpleHDA.kext` v1.0.2 + `alctcsel=1`（见 [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)） |
-| **磁吸键盘与触控板** | USB HID 磁吸键盘（`0x1c4f:0x0086`） | ✅ 自研一体化 `VoodooUSBPTP.kext` v1.1.0 + 补丁版 `VoodooInput.kext` v1.1.6：原生 4 指多指手势、顶排功能键透传、根治 `IOHIDDevice` 关机 Panic（见 [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md)） |
+| **磁吸键盘、触控板与侧边音量键** | USB HID 磁吸键盘（`0x1c4f:0x0086`）+ 平板侧边实体音量键（`PS2K`） | ✅ 自研一体化 `VoodooUSBPTP.kext` v1.1.0 + 补丁版 `VoodooInput.kext` v1.1.6（4 指手势 + 顶排功能键 + 修关机 Panic，见 [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md)）；并仅启用 `VoodooPS2Controller` + `VoodooPS2Keyboard` 打通侧边实体音量键（无触控板冲突） |
 | **Wi-Fi** | Intel Wi-Fi 7 BE200（`8086:272B`） | ✅ `AirportItlwm-Tahoe-BE200.kext`（`FIX41` + 多 SSID/隐藏扫描补丁 + **RSN IE OUI C++ 悬空 UB 修复补丁**，已提交上游 PR [`Eric-AirportItlwm#11`](https://github.com/Ersiter/Eric-AirportItlwm/pull/11)），原生菜单、5GHz 80MHz 867 Mbps、国家码 `CN`（AirDrop/AWDL 暂关闭） |
 | **蓝牙** | Intel BE200 USB（`8087:0036` @ `HS06`） | ✅ `IntelBluetoothFirmware` v2.4.0 + `IntelBTPatcher` v2.4.0 + `BlueToolFixup` v2.7.5（固件 `v17222 c17222` 正常开启） |
 | **USB / 拓展坞** | `USBToolBox` + `UTBMap` + `XHCI-LNL.kext` + `HoRNDIS.kext` | ✅ 正常（含 LNL XHCI `8086:A87D` 绑定与 Android USB 共享） |
-| **睡眠唤醒 (S0 Deep Idle)** | Intel S0ix (`PNP0D80` / `IOPMDeepIdleSupported`) | ✅ `S0ixStandby.kext v0.6.22` + `SSDT-DEEPIDLE` + `SSDT-PWRB-PRW0` + `Cpuid1Data=0x706E5` + **`IntelXe` D3hot + `IntelXeFB` DC9**：已打通 `CC7 99%` / `PC10 99%` / `SLP_S0 99.6%` (`S0i2.1 99.5%`)，11.2 分钟纯电池合盖零早醒（`~1.6–1.8 W`），GPU/Display 侧 14 组 PMC 位全部清零；平台侧 `_LID`/TCSS/USB2 解锁 `S0i2.2` 推进中 |
+| **睡眠唤醒 (S0 Deep Idle)** | Intel S0ix (`PNP0D80` / `IOPMDeepIdleSupported`) | ✅ **已定稿**：`S0ixStandby.kext v0.6.22` + `SSDT-DEEPIDLE` + `SSDT-PWRB-PRW0` + **`SSDT-LID-FIX`** + `Cpuid1Data=0x706E5` + **`IntelXe` D3hot + `IntelXeFB` DC9**；`CC7/PC10 99%`、`SLP_S0 / S0i2.1 99.6%`、`_LID`/`_REG` 零报错合盖，13.2 分钟纯电池合盖掉电 0%（纯睡眠 **`~0.95–1.07 W` / `< 2%/h`**，开盖 `221 ms` 秒醒） |
 | **外接显示** | Type-C DP / HDMI | 🚧 Xe2_LPD C20 PHY + PICA/FIA 完整 modeset 待攻关（内部 eDP C10 PHY + DSC 1.2 已完成） |
 
 ### 2. 驱动开发项目与文档索引
@@ -45,7 +45,7 @@
 
 #### 核心里程碑摘要（Arc 130V `8086:64a0` @ `4175003`）
 - **Primary GT 20.04 + 共享/私有 Flat-CCS + WebGL2 修复**：GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + 跨进程共享 Tile4 + Flat-CCS（`4_TILED_LNL_CCS`）+ 沙盒安全私有 Flat-CCS 查询（`QUERY_IGPU_CCS`）+ `svpark`；无需重编 Mesa，全桌面 100% 命中 `T4C`；`metal2vulkan` 修复 WebGL2 Three.js `PCFShadowMap` 白屏；`nvmtl_isync_list` + `nvmtl_fo_partition` + `nvmtl_privpark` 优化多窗口闪屏与启动台/Dock 动画；Edge MotionMark 1.3.1 **`1335.81 @ 90fps`**，零 `CAT/fault/ban/TDR/EBUSY`。
-- **S0 Deep Idle 整机休眠唤醒（Phase 4 DC9 + `GFX0` PCI D3hot）**：配合 `S0ixStandby.kext v0.6.22` + `SSDT-DEEPIDLE` + `SSDT-PWRB-PRW0` + `Cpuid1Data = 0x706E5`，`IntelXe` 默认开启 `GFX0` PCI D3hot 与休眠前 `XE2_GLOBAL_INVAL`，`IntelXeFB` 完成 Display 20.00 DC9（完整下电/恢复 Pipe A、2-engine DSC 1.2、C10 PHY、eDP `PPS0`、CDCLK/DBUF/PICA）与唤醒重写 Intel OUI `{0x00, 0xAA, 0x01}` 恢复 OLED 亮度；实测连续 7 次 DC9 + D3hot 休眠唤醒全通过（`WakeTime 0.50–0.67 s`，`GT0 RC6 100%`，`Media MC6 100%`，GPU/Display 侧 14 组 PMC 位全部清零变 `1`）。
+- **S0 Deep Idle 整机休眠唤醒（最终定稿：DC9 + `GFX0` D3hot + `_LID` 修复）**：配合 `S0ixStandby.kext v0.6.22` + `SSDT-DEEPIDLE` + `SSDT-PWRB-PRW0` + `SSDT-LID-FIX`（修复 `LID0._LID` / `A_EC._REG` 报错）+ `Cpuid1Data = 0x706E5`，`IntelXe` 开启 `GFX0` PCI D3hot + `XE2_GLOBAL_INVAL`，`IntelXeFB` 完成 Display 20.00 DC9 全链路断电与唤醒恢复（`221 ms`）+ Intel OUI OLED 亮度恢复；13.2 分钟纯电池合盖实测 **`CC7/C10 99%`、`SLP_S0 / S0i2.1 99.6%`、纯睡眠 `~0.95–1.07 W`（`< 2%/h`）**，GPU/Display 侧 14 组 PMC 位全清零。
 - **Media GT 20.00 + Safari SSV 硬解**：VCS0 + HuC `9.4.13` + GSC `cv104.1.0` 冷启自加载，GSCCS0 + PXP 4.3 认证通过，1200 MHz 满频解锁；H.264/HEVC/AV1/VP9 硬解全支持，HEVC VBR 硬编+硬解实测 **`108.8 fps`**；通过 `nvmtl_companion()` 与一键脚本 `install-safari-ssv.sh` 打通 Safari `WebKit.GPU` 4K H.264 零拷贝硬解（1147 帧 / 0 CPU copy / 0 errors）。
 - **Xe2_LPD OLED 显示、背光与整机省电**：`2880×1800 @ 120/60 Hz` HiDPI、硬件光标、10-bit Gamma、`x^2.2` 感知背光曲线；开机加载 **DMC v2.29**、关闭冗余 `PW_2/PW_B/PW_C`、开启 **DC6 + 空闲 VBLANK 屏蔽 + VCS0 PG (0x1a)**，亮屏默认 `bootPsr=0` 根治下半屏偶发闪花，实测静屏整机功耗从 **`8.9–11.7 W` 降至 `4.0 W`**。
 - **GitHub Actions CI**：锁定 `linux-firmware 20261019` 自动拉取 LNL GuC/HuC/GSC 固件并跑通全套 9 组宿主机单测与 `devices.py`，自动打包 `EFI-Kexts.zip`、`macOS-Runtime.zip`（含 `safari-ssv/`）及 `SHA256SUMS.txt`。
@@ -66,12 +66,12 @@ H3C-MegaBook-Hackintosh/
 
 当前实机验证的 `boot-args`：
 ```text
--v debug=0x100 keepsyms=1 idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2 itlwm_cc=CN -s0ixd3 -s0ixdbg -xcpm_ipi -s0ixpcidump -s0ixwifipm -s0ixpmcdump
+-v debug=0x100 keepsyms=1 idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2 itlwm_cc=CN -s0ixd3 -xcpm_ipi -s0ixwifipm
 ```
 - `idlehalt=0 tlbto_us=0`：Lunar Lake（`X86_BUG_MONITOR`）防开机卡死必需。
 - `intelxe_surfvram=2 intelxe_sys_flat_ccs=2`：开启 Arc 130V `surfvram` 共享与系统内存 Flat-CCS 支持。
 - `itlwm_cc=CN`：Intel BE200 请求中国区监管域，尽早解锁 5GHz 主动扫描信道。
-- `-s0ixd3 -s0ixwifipm -xcpm_ipi`：启用 `S0ixStandby` 将无驱动 PCI 设备与 BE200 Wi-Fi 置入 D3hot/L1.2 并开启 XCPM IPI 唤醒；`-s0ixdbg -s0ixpcidump -s0ixpmcdump` 为 S0ix/PMC 调试参数（日常稳定态可省略）。
+- `-s0ixd3 -xcpm_ipi -s0ixwifipm`：启用 `S0ixStandby` 将无驱动 PCI 设备与 BE200 Wi-Fi 置入 D3hot/L1.2 并开启 XCPM IPI 唤醒。
 - 关键 Quirks：`SecureBootModel = Disabled`、`csr-active-config = 03080000`、`DisableIoMapper = true`、`DisableLinkeditJettison = true`、`ProvideCurrentCpuInfo = true`、`LapicKernelPanic = true`、`PowerTimeoutKernelPanic = true`、`WhateverGreen.kext = Disabled`。
 
 #### 安装图形栈与音频 HAL（macOS 端）
@@ -91,7 +91,7 @@ H3C-MegaBook-Hackintosh/
 
 ### 5. 已知限制与后续计划
 
-1. **S0 Deep Idle 平台侧 `S0i2.2` 排查**：GPU/Display 侧 14 组 LNL PMC 位已 100% 清零（DC9 + D3hot）；下一步修复 ACPI `_LID -> ECRD` 报错与平台侧 `TCSS/FIA/PCIe/USB2` 位解锁 `S0i2.2`（目标 `< 0.8 W`）。
+1. **S0 Deep Idle 状态边界**：当前 `S0i2.1 + DC9 + GFX0 D3hot`（`~1.0 W` / `< 2%/h`）为最优正式定稿；进一步进入 `S0i2.2` 受限于原生 `AppleIntelICLUSBXHCI` 保持 `USB2_PLL` 开启及缺少 LNL 雷电4 / USB4 Connection Manager (`TDM0`) 驱动，已确认暂不强行下潜。
 2. **中长期硬件完善**：Type-C 外接显示（Xe2_LPD C10/C20 PHY + PICA/FIA 完整 modeset）、本体汇顶 I2C 触摸屏（`GXTP738`）与部分顶排特殊键映射（`F1`/`F11`/`F12`/闪电键）。
 
 ### 6. 致谢
@@ -125,11 +125,11 @@ H3C-MegaBook-Hackintosh/
 | **Memory** | 32 GB LPDDR5X-8533 (Unified Memory, 16 GB shared VRAM) | ✅ Working |
 | **Battery & Power** | `VirtualSMC` + `SMCBatteryManager` + `ECEnabler` | ✅ Battery percentage & charge status working |
 | **Onboard Audio** | Intel Lunar Lake-M (`8086:a828`) + Realtek ALC897 (Quad Speakers `0x14+0x15` + Internal Mic `0x12`, no 3.5mm jack) | ✅ Custom `AppleALC.kext` v1.9.9 (Layout `26` with factory 10-band APO EQ + `IdleTimeout=0` / Layout `25` flat) + `SimpleHDA.kext` v1.0.2 + `alctcsel=1` (see [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)) |
-| **Magnetic Keyboard & Trackpad** | USB HID Magnetic Keyboard (`0x1c4f:0x0086`) | ✅ Custom unified `VoodooUSBPTP.kext` v1.1.0 + patched `VoodooInput.kext` v1.1.6: native 4-finger PTP gestures, top-row media/brightness keys, `IOHIDDevice` shutdown panic fix (see [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md)) |
+| **Magnetic Keyboard, Trackpad & Side Volume Keys** | USB HID Keyboard (`0x1c4f:0x0086`) + Tablet Side Keys (`PS2K`) | ✅ Custom `VoodooUSBPTP.kext` v1.1.0 + patched `VoodooInput.kext` v1.1.6 (4-finger gestures, top-row keys, panic fix, [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md)); plus `VoodooPS2Controller` + `VoodooPS2Keyboard` only for native physical side volume +/- keys (no trackpad conflict) |
 | **Wi-Fi** | Intel Wi-Fi 7 BE200 (`8086:272B`) | ✅ `AirportItlwm-Tahoe-BE200.kext` (`FIX41` + multi-SSID/hidden scan patch + **RSN IE OUI C++ UB fix**, upstream PR [`Eric-AirportItlwm#11`](https://github.com/Ersiter/Eric-AirportItlwm/pull/11)), native macOS menu, 5GHz 80MHz 867 Mbps, domain `CN` (AirDrop/AWDL disabled) |
 | **Bluetooth** | Intel BE200 USB (`8087:0036` @ `HS06`) | ✅ `IntelBluetoothFirmware` v2.4.0 + `IntelBTPatcher` v2.4.0 + `BlueToolFixup` v2.7.5 (firmware `v17222 c17222` loaded & active) |
 | **USB / Docking** | `USBToolBox` + `UTBMap` + `XHCI-LNL.kext` + `HoRNDIS.kext` | ✅ Working (includes LNL XHCI `8086:A87D` binding & Android USB tethering) |
-| **System Sleep (S0 Deep Idle)** | Intel S0ix (`PNP0D80` / `IOPMDeepIdleSupported`) | ✅ `S0ixStandby.kext v0.6.22` + `SSDT-DEEPIDLE` + `SSDT-PWRB-PRW0` + `Cpuid1Data=0x706E5` + **`IntelXe` D3hot + `IntelXeFB` DC9**: `CC7 99%` / `PC10 99%` / `SLP_S0 99.6%` (`S0i2.1 99.5%`), 11.2 min lid-close (`~1.6–1.8 W`), all 14 GPU/Display PMC bits cleared; platform `_LID`/TCSS/USB2 tuning for `S0i2.2` ongoing |
+| **System Sleep (S0 Deep Idle)** | Intel S0ix (`PNP0D80` / `IOPMDeepIdleSupported`) | ✅ **Finalized**: `S0ixStandby.kext v0.6.22` + `SSDT-DEEPIDLE` + `SSDT-PWRB-PRW0` + **`SSDT-LID-FIX`** + `Cpuid1Data=0x706E5` + **`IntelXe` D3hot + `IntelXeFB` DC9**; `CC7/PC10 99%`, `SLP_S0 / S0i2.1 99.6%`, error-free `_LID`/`_REG` lid sleep, 13.2 min lid-close 0% drop (**`~0.95–1.07 W` / `< 2%/h`**, `221 ms` wake) |
 | **External Display** | Type-C DP / HDMI | 🚧 Xe2_LPD C20 PHY + PICA/FIA full modeset WIP (internal eDP C10 PHY + DSC 1.2 complete) |
 
 ### 2. Driver Repositories & Documentation Index
@@ -144,7 +144,7 @@ H3C-MegaBook-Hackintosh/
 
 #### Key Milestones (Arc 130V `8086:64a0` @ `4175003`)
 - **Primary GT 20.04, Shared/Private Flat-CCS & WebGL2 Fix**: GuC `70.72.1` + `surfvram=2` + `sys_flat_ccs=2` + cross-process shared Tile4 + Flat-CCS (`4_TILED_LNL_CCS`) + sandbox-safe private Flat-CCS query (`QUERY_IGPU_CCS`) + `svpark`; no Mesa rebuild needed, 100% desktop `T4C` coverage; `metal2vulkan` fixes WebGL2 Three.js `PCFShadowMap` white screens; `nvmtl_isync_list` + `nvmtl_fo_partition` + `nvmtl_privpark` fix window-switch flicker and optimize Launchpad/Dock animations; Edge MotionMark 1.3.1 scores **`1335.81 @ 90fps`** with zero `CAT/fault/ban/TDR/EBUSY`.
-- **S0 Deep Idle System Sleep & Wake (Phase 4 DC9 + `GFX0` PCI D3hot)**: Combined with `S0ixStandby.kext v0.6.22` + `SSDT-DEEPIDLE` + `SSDT-PWRB-PRW0` + `Cpuid1Data = 0x706E5`, `IntelXe` enables `GFX0` PCI D3hot + pre-sleep `XE2_GLOBAL_INVAL`, while `IntelXeFB` performs full Display 20.00 DC9 power-down/restore (Pipe A, 2-engine DSC 1.2, C10 PHY, eDP `PPS0`, CDCLK/DBUF/PICA) and rewrites Intel Source OUI `{0x00, 0xAA, 0x01}` on wake for OLED brightness; passes 7/7 DC9 + D3hot cycles (**`0.50–0.67 s`** wake, `GT0 RC6 100%`, `Media MC6 100%`, all 14 GPU/Display PMC bits cleared to `1`).
+- **S0 Deep Idle System Sleep & Wake (Finalized: DC9 + `GFX0` D3hot + `_LID` Fix)**: Combined with `S0ixStandby.kext v0.6.22` + `SSDT-DEEPIDLE` + `SSDT-PWRB-PRW0` + `SSDT-LID-FIX` (fixing `LID0._LID` / `A_EC._REG`) + `Cpuid1Data = 0x706E5`, `IntelXe` enables `GFX0` PCI D3hot + `XE2_GLOBAL_INVAL`, while `IntelXeFB` handles full Display 20.00 DC9 suspend/restore (`221 ms`) + Intel Source OUI OLED brightness restore; 13.2 min battery lid-close soak achieves **`CC7/C10 99%`, `SLP_S0 / S0i2.1 99.6%`, `~0.95–1.07 W` (`< 2%/h`)** with all 14 GPU/Display PMC bits cleared.
 - **Media GT 20.00 & Safari SSV Decode**: Cold-boot auto-load of VCS0 + HuC `9.4.13` + GSC `cv104.1.0`, GSCCS0 + PXP 4.3 authentication, and 1200 MHz unlocked; full H.264/HEVC/AV1/VP9 hardware decode and **`108.8 fps`** HEVC VBR transcode; `nvmtl_companion()` + one-command `install-safari-ssv.sh` enables zero-copy 4K H.264 hardware decode in Safari `WebKit.GPU` (1147 frames / 0 CPU copies / 0 errors).
 - **Xe2_LPD OLED Display, Backlight & Power Saving**: `2880×1800 @ 120/60 Hz` HiDPI, hardware cursor, 10-bit Gamma, pure-integer 65-point `x^2.2` perceptual backlight curve; **DMC v2.29** boot loading, unused `PW_2/PW_B/PW_C` disabled, **DC6 + idle VBLANK masking + VCS0 PG (0x1a)** enabled by default, and awake `bootPsr=0` eliminating bottom-half screen flicker, cutting static screen power from **`8.9–11.7 W` down to `4.0 W`**.
 - **GitHub Actions CI**: Pinned `linux-firmware 20261019` fetching LNL GuC/HuC/GSC firmware, passing all 9 host unit-test suites and `devices.py`, and packaging `EFI-Kexts.zip`, `macOS-Runtime.zip` (incl. `safari-ssv/`), and `SHA256SUMS.txt`.
@@ -165,12 +165,12 @@ H3C-MegaBook-Hackintosh/
 
 Verified `boot-args`:
 ```text
--v debug=0x100 keepsyms=1 idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2 itlwm_cc=CN -s0ixd3 -s0ixdbg -xcpm_ipi -s0ixpcidump -s0ixwifipm -s0ixpmcdump
+-v debug=0x100 keepsyms=1 idlehalt=0 tlbto_us=0 -intelxe_allow_lnl amfi_get_out_of_my_way=0x1 -nmxkeepmetal nmxgamma=1 intelxefb_hidpi=1 intelxe_surfvram=2 intelxe_sys_flat_ccs=2 itlwm_cc=CN -s0ixd3 -xcpm_ipi -s0ixwifipm
 ```
 - `idlehalt=0 tlbto_us=0`: Required on Lunar Lake (`X86_BUG_MONITOR`) to prevent boot hangs.
 - `intelxe_surfvram=2 intelxe_sys_flat_ccs=2`: Enables Arc 130V `surfvram` surface sharing and system-memory Flat-CCS.
 - `itlwm_cc=CN`: Requests the `CN` regulatory domain early for Intel BE200 5GHz active scanning.
-- `-s0ixd3 -s0ixwifipm -xcpm_ipi`: Enables `S0ixStandby` D3hot/L1.2 for driverless PCI devices + BE200 Wi-Fi and XCPM IPI wake; `-s0ixdbg -s0ixpcidump -s0ixpmcdump` are S0ix/PMC debug flags (optional for daily use).
+- `-s0ixd3 -xcpm_ipi -s0ixwifipm`: Enables `S0ixStandby` D3hot/L1.2 for driverless PCI devices + BE200 Wi-Fi and XCPM IPI wake.
 - Key Quirks: `SecureBootModel = Disabled`, `csr-active-config = 03080000`, `DisableIoMapper = true`, `DisableLinkeditJettison = true`, `ProvideCurrentCpuInfo = true`, `LapicKernelPanic = true`, `PowerTimeoutKernelPanic = true`, `WhateverGreen.kext = Disabled`.
 
 #### Installing Graphics Stack & Audio HAL (macOS)
@@ -190,7 +190,7 @@ Verified `boot-args`:
 
 ### 5. Known Limitations & Roadmap
 
-1. **Platform `S0i2.2` Sleep Tuning**: All 14 GPU/Display LNL PMC bits are cleared (DC9 + D3hot); next focus is fixing ACPI `_LID -> ECRD` and platform `TCSS/FIA/PCIe/USB2` bits to unlock `S0i2.2` (`< 0.8 W` target).
+1. **S0 Deep Idle Scope**: `S0i2.1 + DC9 + GFX0 D3hot` (`~1.0 W` / `< 2%/h`) is finalized; `S0i2.2` is gated by native `AppleIntelICLUSBXHCI` keeping `USB2_PLL` active and missing LNL Thunderbolt 4 / USB4 Connection Manager (`TDM0`) support.
 2. **Long-Term Hardware Items**: Type-C external display (Xe2_LPD C10/C20 PHY + PICA/FIA full modeset), onboard Goodix I2C touchscreen (`GXTP738`), and extra top-row key mappings (`F1`/`F11`/`F12`/lightning key).
 
 ### 6. Acknowledgements
