@@ -31,6 +31,10 @@
      - 彻底移除不存在的 `0x1b` 3.5mm 耳机孔，避免悬空引脚误报耳机插入导致扬声器静音；
      - 内置 **`IdleTimeout = 0`**（对齐 Windows 原厂 `oem11.inf` `ConservationIdleTime=0 / PerformanceIdleTime=0` 策略），亮屏待机时跳过 30 秒空闲掉 `D3` 下电（避免唤醒爆音，0 后台进程、0 定时器开销），整机睡眠时仍正常调用 `setPowerStateToSleep()` 断电。
    - **新增 `ALC897` Layout `24`（备用，仅主扬声器 `0x14` + 内置麦 `0x12`）**：纯单 DAC 2 声道保底布局（同样含 `IdleTimeout = 0`）。
+   - **H3C MegaBook 14（`0x193D5001`）专属防爆音 EAPD 上下电时序**（`kern_alc.cpp`）：
+     - **消除跑码加载爆音**：`ConfigData` 末尾保持 `0x14/0x15` 静音与 `EAPD` 关闭（`0143b080 0153b080 01470c00`），避免驱动加载阶段外置功放提前上电；
+     - **消除睡眠/关机爆音**：在 `performPowerChange(..., to = Sleep)` 掉电到 `D3` 之前，先静音 `0x14/0x15` → 延时 15ms → 关闭 `EAPD (01470c00)` → 延时 40ms，待外置功放完全关断后再令 Codec 落入 `D3`；
+     - **消除开机/唤醒首次发声爆音**：在首次切入 `Active` 时保持 `EAPD` 关闭完成 `D3 → D0` 直流偏置充电 → 延时 120ms 充稳 → 静音下打开 `EAPD (01470c02)` → 延时 40ms 功放软启动 → 恢复原静音状态。后续稳态零延时透传。
 
 ---
 
