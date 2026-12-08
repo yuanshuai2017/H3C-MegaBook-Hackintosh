@@ -1,8 +1,8 @@
 # H3C MegaBook 14（Lunar Lake Core Ultra 5 228V）S0 睡眠 / ACPI 模块状态（最终定稿）
 
-> **更新日期**：2026-12-07  
+> **更新日期**：2026-12-08  
 > **适用基线**：macOS 26.7.3 Tahoe（`Darwin 25.6.0` / `25G342`），OpenCore 1.0.8，SMBIOS `MacBookPro16,2`  
-> **最终里程碑**：**S0 深度待机全链路定稿 — `CC7 99%` + `PC10 99%` + `SLP_S0 / S0i2.1 99.6%–99.98%` + Display 20.00 DC9（`221 ms` 恢复）+ `GFX0` D3hot + `_LID`/`A_EC._REG` 零报错合盖 + 侧边实体音量键全通，纯睡眠功耗 `~0.95–1.07 W`（`< 2%/h`，待机 50+ 小时）！**  
+> **最终里程碑**：**S0 深度待机全链路定稿 — `CC7 99%` + `PC10 99%` + `SLP_S0 / S0i2.1 99.6%–99.98%` + Display 20.00 DC9（`221 ms` 恢复）+ `GFX0` D3hot + `_LID`/`A_EC._REG` 零报错合盖 + 电源键短按一键睡眠/唤醒 + 侧边实体音量键全通，纯睡眠功耗 `~0.95–1.07 W`（`< 2%/h`，待机 50+ 小时）！**  
 > **说明**：本文件供总仓 `H3C-MegaBook-Hackintosh` 读取汇总，本模块未直接修改或推送总仓，也未修改显卡驱动源码。
 
 ---
@@ -29,9 +29,9 @@
    | **Stage 4.1（定稿）** | **`S0i2.1` + Display DC9 + `GFX0 D3hot`** | **13.2 min (`794 s`)** | **`1.77 W` (`51 mAh / 0.409 Wh`)** | **`~0.95–1.07 W`（约 `1.0 W`，`< 2%/h`）** |
    - 13.2 分钟实测日志：[lid-power-20261207-150001.log](file:///Users/yuanshuai/Desktop/sleep/logs/lid-power-20261207-150001.log)（`74% → 74%` 0% 掉电，电压回弹 `+411 mV`，0 DarkWake，DC9 全链路 modeset 恢复 `221 ms` 零错）。
 
-4. **平板侧边实体音量键打通（零新 kext，零冲突）**
-   - 实测验证 `HIDD (INTC107B)` 仅接收平板/底座切换通知 `0xCD`，平板侧边物理音量加/减键实际走 EC 模拟的 PS/2 键盘控制器 `PS2K`（`MSFT0001 / PNP0303`，`0x60/0x64`，IRQ 1）；
-   - 在 `config.plist` 中**仅启用 `VoodooPS2Controller.kext` + `VoodooPS2Keyboard.kext`**（**不加载** `VoodooPS2Trackpad` 及嵌套 `VoodooInput`，与 `VoodooUSBPTP` + 独立 `VoodooInput` 零冲突），侧边实体音量加/减原生可用。
+4. **平板侧边实体按键全通（零新 kext，零冲突）**
+   - **侧边实体音量键**：实测验证 `HIDD (INTC107B)` 仅接收平板/底座切换通知 `0xCD`，平板侧边物理音量加/减键实际走 EC 模拟的 PS/2 键盘控制器 `PS2K`（`MSFT0001 / PNP0303`，`0x60/0x64`，IRQ 1）；在 `config.plist` 中**仅启用 `VoodooPS2Controller.kext` + `VoodooPS2Keyboard.kext`**（**不加载** `VoodooPS2Trackpad` 及嵌套 `VoodooInput`，与 `VoodooUSBPTP` + 独立 `VoodooInput` 零冲突），侧边实体音量加/减原生可用。
+   - **电源键短按一键睡眠与唤醒**：`loginwindow` 对 `PWRB (PNP0C0C)` 的 `3.2 ms` ACPI 瞬时脉冲默认按 `0.35 s` 防误触阈值直接忽略（`IGNORING`）；将 `A_EC._Q54` 单点重命名为 `XQ54`，在 [SSDT-PWRB-PRW0.aml](file:///Users/yuanshuai/Desktop/sleep/acpi/SSDT-PWRB-PRW0.aml) 中于 Darwin 下改为触发本机既有的 **`Notify (\_SB.SLPB, 0x80)`**（`PNP0C0E` 睡眠键，非 Darwin 透传 `XQ54 ()`）。实测短按一下立刻进入 S0 深度睡眠（`SleepType 7`、`CC7:99% C10:99%`、`SLP_S0 ~100%`），唤醒后零反弹复睡。
 
 5. **`S0i2.2` 边界排查闭环（确认当前为最优终点）**
    - 已实测排除 `XHCI._PS3`（会诱发每 `6.00 s` 一次 `XHCI` DarkWake）及纯 ACPI 方案 B（`TBOF(0)` + `TCOF()` 写 `IOMR.TD3C = 1`：Type-C 醒后正常但无法触发 IOM 切断 `TCSS_PGD0` / `FIA_*`）；
@@ -45,20 +45,21 @@
 | 阶段 | EFI 完整备份 | `config.plist` 备份 | 说明 |
 |---|---|---|---|
 | 原始黄金基线 | `/Volumes/OC/EFI-backup-golden-20261206-2144.zip` (45 MB) | `/Users/yuanshuai/Desktop/sleep/backups/config.plist.golden-20261206-2144` | 接入 S0 前原始状态 |
-| **最终正式定稿版** | **`/Volumes/OC/EFI-backup-s0-final-20261207-1603.zip` (63 MB)** | **`/Users/yuanshuai/Desktop/sleep/backups/config.plist.s0-final-20261207-1603`** | **精简调试参数、移除实验钩子、DC9 + `_LID`/`_REG` + 侧边音量键全通** |
+| **最终正式定稿版** | **`/Volumes/OC/EFI-backup-s0-final-20261208-2057.zip` (62 MB)** | **`/Users/yuanshuai/Desktop/sleep/backups/config.plist.s0-final-20261208-2057`** | **精简调试参数、DC9 + `_LID`/`_REG` + 电源键一键睡眠 + 侧边音量键全通** |
 
 ### 最终启用 ACPI SSDT（`/Volumes/OC/EFI/OC/ACPI/`）
 | 文件 | 作用 | SHA-256（前 12 位） |
 |---|---|---|
 | `/Volumes/OC/EFI/OC/ACPI/SSDT-DEEPIDLE.aml` | Darwin 下定义 `\_SB.LPS0` 与 `\_GPE.LXEN` 返回 `1`，开启 Deep Idle | `543444c1c7ce` |
-| `/Volumes/OC/EFI/OC/ACPI/SSDT-PWRB-PRW0.aml` | 为 `\_SB.PWRB` 注入 `_PRW` 与 `PRW0 ({0x6E, 0x03})`，arm EC GPE `0x6E` | `ba6803e53eba` |
+| `/Volumes/OC/EFI/OC/ACPI/SSDT-PWRB-PRW0.aml` | 为 `\_SB.PWRB` 注入 `_PRW` / `PRW0 ({0x6E, 0x03})` arm EC GPE `0x6E`，并将 Darwin 下 `A_EC._Q54` 转发至 `\_SB.SLPB` 实现短按一键睡眠 | `1078261a00c7` |
 | `/Volumes/OC/EFI/OC/ACPI/SSDT-LID-FIX.aml` | 修复 `LID0._LID` 与 `A_EC._REG` 的 `ECRD(RefOf(LSTE))` ACPICA 报错并写入 `OSFG=1` | `f40d55afa9f4` |
 
-### 最终 `/Volumes/OC/EFI/OC/config.plist` 改动摘要（SHA-256 前 12 位：`922757d32fa6`）
+### 最终 `/Volumes/OC/EFI/OC/config.plist` 改动摘要（SHA-256 前 12 位：`368f3270e51d`）
 - **`ACPI -> Add`**：启用上述 3 个 SSDT。
-- **`ACPI -> Patch`**：新增 2 条 DSDT 唯一单点重命名：
+- **`ACPI -> Patch`**：新增 3 条 DSDT 唯一单点重命名：
   - `Rename LID0._LID to XLID (fix ECRD RefOf(LSTE))`：`Find = 14385f4c494408`，`Replace = 1438584c494408`，`Count = 1`，`TableSignature = DSDT`
   - `Rename A_EC._REG to XREG (fix ECRD RefOf(LSTE) so OSFG=1 executes at boot)`：`Find = 144c075f52454702`，`Replace = 144c075852454702`，`Count = 1`，`TableSignature = DSDT`
+  - `Rename A_EC._Q54 to XQ54 (route single-press power button to SLPB sleep)`：`Find = 14365f51353400`，`Replace = 14365851353400`，`Count = 1`，`TableSignature = DSDT`
 - **`Kernel -> Add`**：
   - 启用既有 `VoodooPS2Controller.kext` + `VoodooPS2Controller.kext/Contents/PlugIns/VoodooPS2Keyboard.kext`（仅键盘插件，无 `VoodooPS2Trackpad` / 重复 `VoodooInput`）；
   - 末尾追加并启用 `S0ixStandby.kext`（v0.6.22，可执行文件 SHA-256 前 12 位 `4eb2488e5ff0`）。

@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CFG_DIR="${HOME}/.config/lnl-sensors"
+mkdir -p "${CFG_DIR}"
+
+LABEL="io.github.megabook.lnl-sensor-daemon"
+ROT_LOCK="${CFG_DIR}/rotate.lock"
+ALS_LOCK="${CFG_DIR}/als.lock"
+SWAP_FLAG="${CFG_DIR}/swap_portrait"
+
+cmd="${1:-status}"
+case "${cmd}" in
+  status)
+    echo "=== Kernel sensors ==="
+    sysctl -n debug.lnlsensors.info 2>/dev/null || echo "(LnlI2CSensors.kext not loaded)"
+    echo "accel: $(sysctl -n debug.lnlsensors.accel 2>/dev/null || echo n/a)"
+    echo "als:   $(sysctl -n debug.lnlsensors.als 2>/dev/null || echo n/a)"
+    echo ""
+    echo "=== Daemon & Locks ==="
+    if launchctl list "${LABEL}" >/dev/null 2>&1; then
+      pid=$(launchctl list "${LABEL}" | awk '/"PID"/{gsub(/[^0-9]/,"",$3); print $3}')
+      echo "launchd: loaded (PID=${pid:-stopped})"
+    else
+      echo "launchd: not loaded"
+    fi
+    echo "auto-rotate:   $([[ -f "${ROT_LOCK}" ]] && echo LOCKED || echo ENABLED)"
+    echo "auto-als:      $([[ -f "${ALS_LOCK}" ]] && echo LOCKED || echo ENABLED)"
+    echo "swap-portrait: $([[ -f "${SWAP_FLAG}" ]] && echo ON || echo OFF)"
+    ;;
+  lock-rotate)
+    touch "${ROT_LOCK}"
+    echo "Auto-rotation LOCKED (${ROT_LOCK})"
+    ;;
+  unlock-rotate)
+    rm -f "${ROT_LOCK}"
+    echo "Auto-rotation ENABLED"
+    ;;
+  lock-als)
+    touch "${ALS_LOCK}"
+    echo "Auto-brightness LOCKED (${ALS_LOCK})"
+    ;;
+  unlock-als)
+    rm -f "${ALS_LOCK}"
+    echo "Auto-brightness ENABLED"
+    ;;
+  swap-portrait)
+    if [[ -f "${SWAP_FLAG}" ]]; then
+      rm -f "${SWAP_FLAG}"
+      echo "swap-portrait: OFF"
+    else
+      touch "${SWAP_FLAG}"
+      echo "swap-portrait: ON"
+    fi
+    ;;
+  logs)
+    tail -n 40 /tmp/lnl-sensor-daemon.log 2>/dev/null || echo "(no log yet)"
+    ;;
+  *)
+    echo "Usage: $(basename "$0") {status|lock-rotate|unlock-rotate|lock-als|unlock-als|swap-portrait|logs}"
+    exit 2
+    ;;
+esac

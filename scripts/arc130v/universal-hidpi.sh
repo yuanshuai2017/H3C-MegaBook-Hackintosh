@@ -4,31 +4,7 @@
 # native Apple Retina chiclet UI in System Settings > Displays) for ALL macOS / Hackintosh GPUs:
 #   - WhateverGreen (Intel UHD/Iris AppleIntelFramebuffer, AMD Radeon ATY/AMDFramebuffer)
 #   - IntelXeFB (Arc BMG & Lunar Lake Arc 130V/140V)
-#   - Real Macs & generic IOFramebuffer / AppleDisplay / AppleBacklightDisplay setups
-#
-# Features:
-#   - Auto-detects ALL connected internal & external displays via IOKit + EDID + CoreGraphics
-#   - Automatically aligns logical resolutions to macOS MonitorPanel (MPDisplay) bucket rules so
-#     1080p (13"-32"), 2K (2560x1440), 4K (3840x2160), 5K, 16:10, 21:9, and 3:2 displays unlock
-#     native Apple Retina visual tiles ("较大字体 ... 更多空间") instead of a plain text list
-#   - Auto-detects & patches CTA-861 HDMI-TV / YCbCr EDIDs to RGB-only (preserving high-refresh DTDs)
-#   - Optional --max-backing WxH cap for older Intel iGPUs with limited DVMT / pixel clock
-#   - Safe backup of any existing third-party overrides & clean one-command --off rollback
-#
-# Usage:
-#   ./universal-hidpi.sh                         Show connected displays and HiDPI status (read-only)
-#   ./universal-hidpi.sh --status                Machine-readable key=value status
-#   sudo ./universal-hidpi.sh --on [options]     Enable Retina HiDPI on all (or targeted) displays
-#   sudo ./universal-hidpi.sh --off [options]    Remove UniversalHiDPI overrides and restore defaults
-#   sudo ./universal-hidpi.sh --menu             Interactive one-key menu (CN/EN)
-#
-# Options for --on / --off:
-#   --head <all|internal|external|0|1|...>       Target specific display (default: all)
-#   --internal / --external                      Shorthand for --head internal / --head external
-#   --custom "W1xH1,W2xH2,..."                   Custom HiDPI logical sizes (e.g. "1920x1080,1706x960,1440x810,1152x648")
-#   --max-backing WxH                            Cap 2x backing size (e.g. "3200x1800" for low-DVMT UHD 620)
-#   --force                                      Back up and replace pre-existing third-party overrides
-#   --no-edid-patch                              Keep raw EDID untouched (use if monitor HDMI audio is needed)
+#   - Real Macs & generic IOFramebuffer / AppleDisplay / AppleBacklightDisplay setups (laptops & desktops)
 set -euo pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin:$PATH
 
@@ -37,6 +13,79 @@ WS=/Library/Preferences/com.apple.windowserver
 BK="/Library/Application Support/universal-hidpi"
 MARK=UniversalHiDPI
 COMPAT_MARKS=(UniversalHiDPI IntelXeHiDPI IntelXeExternalHiDPI)
+
+PYTHON=""
+IOREG_CACHE=""
+
+cleanup() {
+    [ -n "${IOREG_CACHE:-}" ] && rm -f "$IOREG_CACHE" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+usage() {
+    cat <<'EOF'
+universal-hidpi.sh — Universal One-Key macOS HiDPI Configurator (Laptop & Desktop)
+Supports WhateverGreen (Intel/AMD), IntelXeFB (Arc BMG/LNL), and generic IOFramebuffer Macs.
+
+Usage:
+  bash universal-hidpi.sh                         Show connected displays and HiDPI status (read-only)
+  bash universal-hidpi.sh --status                Machine-readable key=value status
+  sudo bash universal-hidpi.sh --menu             Interactive one-key menu (pick all or specific displays)
+  sudo bash universal-hidpi.sh --on [options]     Enable Retina HiDPI on all or selected displays
+  sudo bash universal-hidpi.sh --off [options]    Remove UniversalHiDPI overrides on all or selected displays
+
+Options for --on / --off:
+  --head <spec>                                   Target displays (default: all):
+                                                    all            all connected displays
+                                                    0              single display by index (#0)
+                                                    0,2            multiple displays by comma-separated indices
+                                                    internal       built-in laptop display(s) only
+                                                    external       external / desktop display(s) only
+  --internal / --external                         Shorthand for --head internal / --head external
+  --custom "W1xH1,W2xH2,..."                      Custom HiDPI logical sizes (e.g. "1920x1080,1706x960,1440x810,1152x648")
+  --max-backing WxH                               Cap 2x backing size (e.g. "3200x1800" for low-DVMT Intel iGPU)
+  --force                                         Back up and replace pre-existing third-party overrides
+  --no-edid-patch                                 Keep raw EDID untouched (use if monitor HDMI audio is needed)
+  -h, --help                                      Show this help
+EOF
+}
+
+find_python() {
+    if [ -n "$PYTHON" ]; then return 0; fi
+    local cand
+    for cand in \
+        /opt/homebrew/bin/python3 \
+        /usr/local/bin/python3 \
+        /Library/Frameworks/Python.framework/Versions/Current/bin/python3 \
+        /Library/Developer/CommandLineTools/usr/bin/python3; do
+        if [ -x "$cand" ]; then
+            PYTHON="$cand"
+            return 0
+        fi
+    done
+    if [ -x /usr/bin/python3 ] && xcode-select -p >/dev/null 2>&1; then
+        PYTHON=/usr/bin/python3
+        return 0
+    fi
+    if command -v python3 >/dev/null 2>&1; then
+        cand=$(command -v python3)
+        if [ "$cand" != "/usr/bin/python3" ]; then
+            PYTHON="$cand"
+            return 0
+        fi
+    fi
+    echo "ERROR: python3 is required, but Xcode Command Line Tools / Python 3 is not installed." >&2
+    echo "错误：未检测到可用的 python3。请先运行 'xcode-select --install' 或安装 Python 3 后重试。" >&2
+    exit 1
+}
+
+get_ioreg_cache() {
+    if [ -z "${IOREG_CACHE:-}" ] || [ ! -f "$IOREG_CACHE" ]; then
+        IOREG_CACHE=$(mktemp -t uhidpi_ioreg)
+        ioreg -lw0 -r -c IOFramebuffer -d 6 >"$IOREG_CACHE" 2>/dev/null || true
+    fi
+    printf '%s' "$IOREG_CACHE"
+}
 
 has_intelxefb() {
     grep -qa "intelxefb-hidpi" /Library/Extensions/IntelXeFB.kext/Contents/MacOS/IntelXeFB 2>/dev/null
@@ -57,21 +106,29 @@ is_our_override() {
 # Prints TSV lines:
 #   idx  kind(internal|external)  vid  pid  native_w  native_h  max_w  max_h  phys_mm  scaler_on  cta_tv  max_pclk_khz  driver  name
 enumerate_displays() {
-    local fb_dump
-    fb_dump=$(ioreg -lw0 -r -c IOFramebuffer -d 6 2>/dev/null || true)
-    FB_DUMP="$fb_dump" python3 - <<'PYEOF'
-import ctypes, os, re, struct
+    find_python
+    local cache
+    cache=$(get_ioreg_cache)
+    "$PYTHON" - "$cache" <<'PYEOF'
+import ctypes, os, re, struct, sys
 
-fb_text = os.environ.get("FB_DUMP", "")
+cache_path = sys.argv[1]
+try:
+    with open(cache_path, "r", encoding="utf-8", errors="ignore") as fp:
+        fb_text = fp.read()
+except Exception:
+    fb_text = ""
 
-# Query CoreGraphics active display modes as a reliable fallback for native pixel size / scaler info
-cg_native = {}  # (vid, pid) -> (max_w, max_h)
+# Query CoreGraphics active display modes + CGDisplayIsBuiltin for accurate laptop vs desktop detection
+cg_native = {}   # (vid, pid) -> (max_w, max_h)
+cg_builtin = {}  # (vid, pid) -> bool
 try:
     cg = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
     cf = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
     cg.CGGetOnlineDisplayList.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32)]
     cg.CGDisplayVendorNumber.argtypes = [ctypes.c_uint32]; cg.CGDisplayVendorNumber.restype = ctypes.c_uint32
     cg.CGDisplayModelNumber.argtypes = [ctypes.c_uint32]; cg.CGDisplayModelNumber.restype = ctypes.c_uint32
+    cg.CGDisplayIsBuiltin.argtypes = [ctypes.c_uint32]; cg.CGDisplayIsBuiltin.restype = ctypes.c_uint32
     cg.CGDisplayCopyAllDisplayModes.argtypes = [ctypes.c_uint32, ctypes.c_void_p]; cg.CGDisplayCopyAllDisplayModes.restype = ctypes.c_void_p
     cg.CGDisplayModeGetPixelWidth.argtypes = [ctypes.c_void_p]; cg.CGDisplayModeGetPixelWidth.restype = ctypes.c_size_t
     cg.CGDisplayModeGetPixelHeight.argtypes = [ctypes.c_void_p]; cg.CGDisplayModeGetPixelHeight.restype = ctypes.c_size_t
@@ -89,6 +146,10 @@ try:
             did = dids[i]
             vid = cg.CGDisplayVendorNumber(did)
             pid = cg.CGDisplayModelNumber(did)
+            if cg.CGDisplayIsBuiltin(did):
+                cg_builtin[(vid, pid)] = True
+            elif (vid, pid) not in cg_builtin:
+                cg_builtin[(vid, pid)] = False
             arr = cg.CGDisplayCopyAllDisplayModes(did, None)
             if not arr:
                 continue
@@ -119,7 +180,6 @@ def parse_edid_meta(eb):
         return phys_mm, name, cta_tv, dtd_w, dtd_h
     if eb[21] > 0:
         phys_mm = eb[21] * 10
-    # Preferred timing descriptor (DTD #0 at bytes 54..71)
     p0 = eb[54] | (eb[55] << 8)
     if p0 > 0:
         ha = eb[56] | ((eb[58] & 0xF0) << 4)
@@ -137,15 +197,26 @@ def parse_edid_meta(eb):
             cta_tv = 1
     return phys_mm, name, cta_tv, dtd_w, dtd_h
 
+def extract_hex(pattern, text):
+    m = re.search(pattern, text)
+    if not m:
+        return b""
+    h = re.sub(r'\s+', '', m.group(1))
+    try:
+        return bytes.fromhex(h)
+    except Exception:
+        return b""
+
 blocks = re.split(r'(?m)(?=^\+-o\s+)', fb_text)
 displays = []
-seen_vp = set()
 
 for blk in blocks:
-    m_hdr = re.match(r'^\+-o\s+(\S+)\s+<class\s+(\S+),', blk)
+    m_hdr = re.match(r'^\+-o\s+(.+?)\s+<class\s+([^,>]+),', blk)
     if not m_hdr:
         continue
-    cls = m_hdr.group(2)
+    fb_name = m_hdr.group(1).strip()
+    cls = m_hdr.group(2).strip()
+
     # Skip disconnected IntelXe secondary pipe
     m_conn = re.search(r'"IntelXeFBConnected"\s*=\s*(Yes|No)', blk)
     if cls == "IntelXeFramebufferPipe" and m_conn and m_conn.group(1) == "No":
@@ -159,14 +230,11 @@ for blk in blocks:
         continue
     vid = int(m_vid.group(1))
     pid = int(m_pid.group(1))
-    if (vid, pid) in seen_vp:
-        continue
 
     # Raw EDID (prefer IODisplayEDIDOriginal when an override is already active)
-    m_ed_orig = re.search(r'"IODisplayEDIDOriginal"\s*=\s*<([0-9a-fA-F]+)>', blk)
-    m_ed = re.search(r'"IODisplayEDID"\s*=\s*<([0-9a-fA-F]+)>', blk)
-    ed_hex = m_ed_orig.group(1) if m_ed_orig else (m_ed.group(1) if m_ed else "")
-    eb = bytes.fromhex(ed_hex) if ed_hex else b""
+    eb = extract_hex(r'"IODisplayEDIDOriginal"\s*=\s*<([0-9a-fA-F\s]+)>', blk)
+    if not eb:
+        eb = extract_hex(r'"IODisplayEDID"\s*=\s*<([0-9a-fA-F\s]+)>', blk)
     phys_mm, ed_name, cta_tv, dtd_w, dtd_h = parse_edid_meta(eb)
 
     # Native width/height: IntelXeFBModes > EDID DTD #0 > NVRMTiming > CoreGraphics native
@@ -177,9 +245,8 @@ for blk in blocks:
     elif dtd_w and dtd_h:
         nw, nh = dtd_w, dtd_h
     else:
-        m_tm = re.search(r'"NVRMTiming"\s*=\s*<([0-9a-fA-F]+)>', blk)
-        if m_tm and len(m_tm.group(1)) >= 64:
-            tb = bytes.fromhex(m_tm.group(1))
+        tb = extract_hex(r'"NVRMTiming"\s*=\s*<([0-9a-fA-F\s]+)>', blk)
+        if len(tb) >= 32:
             nw = int.from_bytes(tb[8:12], "little")
             nh = int.from_bytes(tb[24:28], "little")
     if (not nw or not nh) and (vid, pid) in cg_native:
@@ -197,12 +264,11 @@ for blk in blocks:
         # WhateverGreen AppleIntelFramebuffer: 4096x2304 is universally safe for Skylake..CometLake iGPUs
         max_w, max_h = max(4096, nw), max(2304, nh)
     else:
-        # AMD Radeon (ATY / AMDFramebuffer) & Apple Silicon / generic dGPUs
+        # AMD Radeon (ATY / AMDFramebuffer) & generic dGPUs
         max_w, max_h = max(5120, nw), max(2880, nh)
 
-    m_sc = re.search(r'"IOFBScalerInfo"\s*=\s*<([0-9a-fA-F]+)>', blk)
-    if m_sc and len(m_sc.group(1)) >= 56:
-        sb = bytes.fromhex(m_sc.group(1))
+    sb = extract_hex(r'"IOFBScalerInfo"\s*=\s*<([0-9a-fA-F\s]+)>', blk)
+    if len(sb) >= 28:
         sw = int.from_bytes(sb[20:24], "little")
         sh = int.from_bytes(sb[24:28], "little")
         if sw >= 1024 and sh >= 768:
@@ -211,19 +277,26 @@ for blk in blocks:
 
     # Link max pixel clock from IOFBTimingRange (bytes 40..48 = maxPixelClock Hz)
     max_pclk_khz = 600000
-    m_tr = re.search(r'"IOFBTimingRange"\s*=\s*<([0-9a-fA-F]+)>', blk)
-    if m_tr and len(m_tr.group(1)) >= 96:
-        trb = bytes.fromhex(m_tr.group(1))
+    trb = extract_hex(r'"IOFBTimingRange"\s*=\s*<([0-9a-fA-F\s]+)>', blk)
+    if len(trb) >= 48:
         pclk_hz = struct.unpack("<Q", trb[40:48])[0]
         if pclk_hz >= 100000000:
             max_pclk_khz = pclk_hz // 1000
 
-    # Determine internal vs external (AppleBacklightDisplay / LVDS-eDP connector-type <02000000> / built-in)
+    # Determine internal vs external without misclassifying desktop monitors:
+    # - AppleBacklightDisplay (laptop eDP/LVDS)
+    # - LVDS/eDP connector-type <02000000>
+    # - IntelXeFramebuffer integrated eDP (IOFBIntegrated = Yes and IntelXeFBEdidAux = "A")
+    # - CoreGraphics CGDisplayIsBuiltin
     is_internal = (
         "AppleBacklightDisplay" in blk
-        or re.search(r'"IntelXeFBEdidAux"\s*=\s*"A"', blk) is not None
         or re.search(r'"connector-type"\s*=\s*<02000000>', blk) is not None
-        or re.search(r'"built-in"\s*=\s*<01>', blk) is not None
+        or (
+            cls == "IntelXeFramebuffer"
+            and re.search(r'"IOFBIntegrated"\s*=\s*Yes', blk) is not None
+            and re.search(r'"IntelXeFBEdidAux"\s*=\s*"A"', blk) is not None
+        )
+        or cg_builtin.get((vid, pid), False)
     )
     kind = "internal" if is_internal else "external"
     if not phys_mm:
@@ -232,10 +305,12 @@ for blk in blocks:
         name = ed_name if ed_name else "Built-in Display"
     else:
         name = ed_name if ed_name else f"External Display ({nw}x{nh})"
+    # Sanitize separator characters so TSV/pipe fields never split unexpectedly
+    name = name.replace("\t", " ").replace("|", "/")
 
     m_idx = re.search(r'"IOFBDependentIndex"\s*=\s*(\d+)', blk)
-    sort_key = (0 if is_internal else 1, int(m_idx.group(1)) if m_idx else len(displays))
-    seen_vp.add((vid, pid))
+    dep_idx = int(m_idx.group(1)) if m_idx else len(displays)
+    sort_key = (0 if is_internal else 1, dep_idx, fb_name)
     displays.append((sort_key, kind, vid, pid, nw, nh, max_w, max_h, phys_mm, scaler_on, cta_tv, max_pclk_khz, cls, name))
 
 displays.sort(key=lambda x: x[0])
@@ -247,16 +322,17 @@ PYEOF
 
 # Build a Display Override plist for a single display (universal macOS CoreDisplay + MonitorPanel rules).
 build_override_plist() {
+    find_python
     local head_idx="$1" kind="$2" vid="$3" pid="$4" nw="$5" nh="$6" max_w="$7" max_h="$8" phys_mm="$9"
     local max_pclk_khz="${10}" name="${11}" custom_sizes="${12}" no_edid_patch="${13}" max_backing="${14}" existing_ovr="${15}" out_file="${16}"
-    local fb_dump
-    fb_dump=$(ioreg -lw0 -r -c IOFramebuffer -d 6 2>/dev/null || true)
+    local cache
+    cache=$(get_ioreg_cache)
 
-    FB_DUMP="$fb_dump" python3 - "$head_idx" "$kind" "$vid" "$pid" "$nw" "$nh" "$max_w" "$max_h" "$phys_mm" \
+    "$PYTHON" - "$cache" "$head_idx" "$kind" "$vid" "$pid" "$nw" "$nh" "$max_w" "$max_h" "$phys_mm" \
         "$max_pclk_khz" "$name" "$custom_sizes" "$no_edid_patch" "$max_backing" "$existing_ovr" "$out_file" <<'PYEOF'
 import os, plistlib, re, struct, sys
 
-(head_idx, kind, vid, pid, nw, nh, max_w, max_h, phys_mm, max_pclk_khz,
+(cache_path, head_idx, kind, vid, pid, nw, nh, max_w, max_h, phys_mm, max_pclk_khz,
  name, custom_sizes, no_edid_patch, max_backing, existing_ovr, out_file) = sys.argv[1:]
 head_idx = int(head_idx); vid = int(vid); pid = int(pid)
 nw = int(nw); nh = int(nh); max_w = int(max_w); max_h = int(max_h)
@@ -296,9 +372,9 @@ def select_looks():
         if kind == "internal" and nw >= 2560:
             def_lw = (nw // 2) & ~1
         elif nw >= 2560:
-            def_lw = 1680 if 2 * 1680 <= max_w else ((nw // 2) & ~1)
+            def_lw = 1680 if (2 * 1680 <= max_w and 2 * 1050 <= max_h) else ((nw // 2) & ~1)
         else:
-            def_lw = nw if 2 * nw <= max_w else 1440
+            def_lw = nw if (2 * nw <= max_w and 2 * nh <= max_h) else (looks[0][0] if looks else 1440)
     # 16:9 panels (5K 5120x2880, 4K 3840x2160, QHD 2560x1440, FHD 1920x1080)
     elif abs(nw * 9 - nh * 16) <= 32:
         if nw < 2560:
@@ -364,19 +440,23 @@ if kind == "internal" and nw == 2880 and nh == 1800:
 patched_edid = None
 edid_status = "clean"
 if not no_edid_patch:
-    fb_text = os.environ.get("FB_DUMP", "")
+    try:
+        with open(cache_path, "r", encoding="utf-8", errors="ignore") as fp:
+            fb_text = fp.read()
+    except Exception:
+        fb_text = ""
     raw_edid = None
     for blk in re.split(r'(?m)(?=^\+-o\s+)', fb_text):
         m_v = re.search(r'"DisplayVendorID"\s*=\s*(\d+)', blk)
         m_p = re.search(r'"DisplayProductID"\s*=\s*(\d+)', blk)
         if not m_v or not m_p or int(m_v.group(1)) != vid or int(m_p.group(1)) != pid:
             continue
-        m_orig = re.search(r'"IODisplayEDIDOriginal"\s*=\s*<([0-9a-fA-F]+)>', blk)
-        m_cur = re.search(r'"IODisplayEDID"\s*=\s*<([0-9a-fA-F]+)>', blk)
+        m_orig = re.search(r'"IODisplayEDIDOriginal"\s*=\s*<([0-9a-fA-F\s]+)>', blk)
+        m_cur = re.search(r'"IODisplayEDID"\s*=\s*<([0-9a-fA-F\s]+)>', blk)
         if m_orig:
-            raw_edid = bytes.fromhex(m_orig.group(1))
+            raw_edid = bytes.fromhex(re.sub(r'\s+', '', m_orig.group(1)))
         elif m_cur:
-            raw_edid = bytes.fromhex(m_cur.group(1))
+            raw_edid = bytes.fromhex(re.sub(r'\s+', '', m_cur.group(1)))
         break
 
     if raw_edid and len(raw_edid) >= 256 and raw_edid[126] >= 1 and raw_edid[128] == 0x02:
@@ -483,7 +563,9 @@ status() {
         if [ -f "$f" ]; then
             if is_our_override "$f"; then
                 ovr="ours"
-                /usr/libexec/PlistBuddy -c "Print :IODisplayEDID" "$f" >/dev/null 2>&1 && edp="1"
+                if /usr/libexec/PlistBuddy -c "Print :IODisplayEDID" "$f" >/dev/null 2>&1; then
+                    edp="1"
+                fi
             else
                 ovr="other"
             fi
@@ -524,30 +606,51 @@ human() {
     echo "============================================================"
 }
 
+# Match a target specification against a display (idx, kind).
+# Supported target specs:
+#   all / ""           -> every display
+#   internal           -> built-in laptop panel(s)
+#   external           -> external / desktop monitor(s)
+#   0 / 1 / 0,2 / 0 2  -> one or more display indices (comma or space separated; can also combine tokens)
 match_target() {
     local target="$1" idx="$2" kind="$3"
-    case "$target" in
-        all|"")   return 0 ;;
-        internal) [ "$kind" = "internal" ] ;;
-        external) [ "$kind" = "external" ] ;;
-        0|1|2|3|4|5) [ "$idx" = "$target" ] ;;
-        *)        return 1 ;;
-    esac
+    local norm tok
+    norm=$(printf '%s' "$target" | tr '，,;+' '    ')
+    [ -n "$norm" ] || return 0
+    for tok in $norm; do
+        case "$tok" in
+            all)      return 0 ;;
+            internal) [ "$kind" = "internal" ] && return 0 ;;
+            external) [ "$kind" = "external" ] && return 0 ;;
+            *)
+                if [[ "$tok" =~ ^[0-9]+$ ]] && [ "$idx" = "$tok" ]; then
+                    return 0
+                fi
+                ;;
+        esac
+    done
+    return 1
 }
 
 on() {
     local target="${1:-all}" custom="${2:-}" force="${3:-0}" no_edid="${4:-0}" max_backing="${5:-}"
-    [ "$(id -u)" = 0 ] || { echo "--on needs root: sudo $0 --on"; exit 1; }
+    [ "$(id -u)" = 0 ] || { echo "--on needs root: sudo bash $0 --on"; exit 1; }
     local lines; lines=$(enumerate_displays || true)
     [ -n "$lines" ] || { echo "ERROR: no connected displays found"; exit 1; }
 
-    local applied=0 skipped=0
+    local applied=0 skipped=0 done_vps=" "
     mkdir -p "$BK/backups"
     while IFS=$'\t' read -r idx kind vid pid nw nh maxw maxh pmm scon ctatv pclk drv name; do
         [ -n "${vid:-}" ] || continue
         match_target "$target" "$idx" "$kind" || continue
+        local vp_key="${vid}:${pid}"
         local f tmp res ed_st ppmm_out sizes_out
         f=$(ovr_path "$vid" "$pid")
+        if [[ "$done_vps" == *" $vp_key "* ]]; then
+            echo "  ok    [#$idx / $kind / $drv] $name ($(printf '%04x:%04x' "$vid" "$pid")) shares override $f"
+            applied=$((applied + 1))
+            continue
+        fi
         if [ -f "$f" ] && ! is_our_override "$f"; then
             if [ "$force" = 1 ]; then
                 local bak="$BK/backups/DisplayVendorID-$(printf '%x' "$vid")-ProductID-$(printf '%x' "$pid")-$(date +%Y%m%d-%H%M%S).bak"
@@ -565,6 +668,7 @@ on() {
         mkdir -p "$(dirname "$f")"
         install -o root -g wheel -m 644 "$tmp" "$f"
         rm -f "$tmp"
+        done_vps="${done_vps}${vp_key} "
         IFS='|' read -r ed_st ppmm_out sizes_out <<<"$res"
         echo "  ok    [#$idx / $kind / $drv] $name ($(printf '%04x:%04x' "$vid" "$pid"), ${nw}x${nh})"
         echo "        file: $f"
@@ -592,15 +696,20 @@ on() {
 
 off() {
     local target="${1:-all}"
-    [ "$(id -u)" = 0 ] || { echo "--off needs root: sudo $0 --off"; exit 1; }
+    [ "$(id -u)" = 0 ] || { echo "--off needs root: sudo bash $0 --off"; exit 1; }
     local lines; lines=$(enumerate_displays || true)
-    local removed=0
+    local removed=0 matched=0 done_vps=" "
     while IFS=$'\t' read -r idx kind vid pid nw nh maxw maxh pmm scon ctatv pclk drv name; do
         [ -n "${vid:-}" ] || continue
         match_target "$target" "$idx" "$kind" || continue
+        matched=$((matched + 1))
+        local vp_key="${vid}:${pid}"
+        [[ "$done_vps" == *" $vp_key "* ]] && continue
+        done_vps="${done_vps}${vp_key} "
         local f; f=$(ovr_path "$vid" "$pid")
         if [ -f "$f" ] && is_our_override "$f"; then
             rm -f "$f"
+            rmdir "$(dirname "$f")" 2>/dev/null || true
             echo "  ok    removed $f ($name)"
             removed=$((removed + 1))
         elif [ -f "$f" ]; then
@@ -608,12 +717,18 @@ off() {
         fi
     done <<< "$lines"
 
+    if [ "$target" != "all" ] && [ "$matched" -eq 0 ]; then
+        echo "ERROR: no display matched target '$target'"
+        exit 1
+    fi
+
     if [ "$target" = "all" ] && [ -d "$OVR" ]; then
         local f
         while IFS= read -r f; do
             [ -n "$f" ] || continue
             if is_our_override "$f"; then
                 rm -f "$f"
+                rmdir "$(dirname "$f")" 2>/dev/null || true
                 echo "  ok    removed offline override $f"
                 removed=$((removed + 1))
             fi
@@ -632,15 +747,15 @@ off() {
 }
 
 menu() {
-    [ "$(id -u)" = 0 ] || { echo "Interactive menu needs root: sudo $0 --menu"; exit 1; }
+    [ "$(id -u)" = 0 ] || { echo "Interactive menu needs root: sudo bash $0 --menu"; exit 1; }
     human
     echo ""
     echo "请选择操作 / Choose an action:"
     echo "  (1) 一键开启全部已连接屏幕的原生 Retina HiDPI（推荐 / 自动修复 HDMI-TV EDID）"
-    echo "  (2) 一键开启全部屏幕 HiDPI，但保留原始 EDID（若外接显示器 HDMI 音频不可丢选此项）"
-    echo "  (3) 仅开启内屏 HiDPI (internal)"
-    echo "  (4) 仅开启外接屏 HiDPI (external)"
-    echo "  (5) 自定义 HiDPI 逻辑分辨率"
+    echo "  (2) 开启指定的一个或多个屏幕（如输入 0 或 0,2；适用于台式机多屏 / 仅改部分屏幕）"
+    echo "  (3) 一键开启全部屏幕 HiDPI，但保留原始 EDID（若外接显示器 HDMI 音频不可丢选此项）"
+    echo "  (4) 自定义指定屏幕的 HiDPI 逻辑分辨率"
+    echo "  (5) 仅关闭指定的一个或多个屏幕的 HiDPI Override（如输入 0 或 0,2）"
     echo "  (6) 关闭并清理全部 HiDPI Override（还原默认）"
     echo "  (0) 退出 / Exit"
     printf "\n输入编号 [0-6]: "
@@ -648,16 +763,29 @@ menu() {
     read -r choice || exit 0
     case "$choice" in
         1) on all "" 1 0 "" ;;
-        2) on all "" 1 1 "" ;;
-        3) on internal "" 1 0 "" ;;
-        4) on external "" 1 0 "" ;;
-        5)
-            printf "选择目标屏幕 [all / internal / external / 0 / 1] (默认 all): "
+        2)
+            printf "输入要开启的屏幕编号（单个如 0，多个用逗号或空格分隔如 0,2，或 all/internal/external）: "
+            local tgt=""; read -r tgt || true
+            [ -n "$tgt" ] || { echo "未输入屏幕编号，已取消"; exit 1; }
+            printf "是否自动修复 HDMI-TV/YCbCr EDID？[Y/n]（需保留 HDMI 音频请选 n，默认 Y）: "
+            local ans="" no_ed=0; read -r ans || true
+            case "$ans" in n|N|no|NO) no_ed=1 ;; esac
+            on "$tgt" "" 1 "$no_ed" ""
+            ;;
+        3) on all "" 1 1 "" ;;
+        4)
+            printf "选择目标屏幕 [all / 0 / 0,1 / internal / external] (默认 all): "
             local tgt=""; read -r tgt || true; [ -n "$tgt" ] || tgt="all"
             printf "输入逻辑分辨率列表，逗号分隔 (如 1920x1080,1706x960,1440x810,1152x648): "
             local cust=""; read -r cust || true
             [ -n "$cust" ] || { echo "未输入分辨率，已取消"; exit 1; }
             on "$tgt" "$cust" 1 0 ""
+            ;;
+        5)
+            printf "输入要关闭 HiDPI 的屏幕编号（单个如 0，多个如 0,2）: "
+            local tgt=""; read -r tgt || true
+            [ -n "$tgt" ] || { echo "未输入屏幕编号，已取消"; exit 1; }
+            off "$tgt"
             ;;
         6) off all ;;
         0) exit 0 ;;
@@ -682,8 +810,8 @@ while [ $# -gt 0 ]; do
         --max-backing) MAX_BACKING="${2:?--max-backing requires WxH}"; shift 2 ;;
         --force)      FORCE=1; shift ;;
         --no-edid-patch) NO_EDID=1; shift ;;
-        -h|--help)    sed -n '3,29p' "$0"; exit 0 ;;
-        *)            echo "Unknown option: $1"; sed -n '16,29p' "$0"; exit 2 ;;
+        -h|--help)    usage; exit 0 ;;
+        *)            echo "Unknown option: $1"; usage; exit 2 ;;
     esac
 done
 
