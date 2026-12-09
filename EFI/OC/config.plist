@@ -2549,7 +2549,7 @@
 				<key>BundlePath</key>
 				<string>VoodooUSBPTP.kext</string>
 				<key>Comment</key>
-				<string>VoodooUSBPTP v1.1.0 (USB PTP Trackpad + Consumer Keys + Kernel USB HID + IOHIDTerminateFix)</string>
+				<string>VoodooUSBPTP v2.0.0 (Direct IOUSBHostInterface PTP + Consumer + Kernel USB HID + Lilu IOHIDTerminateFix)</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>

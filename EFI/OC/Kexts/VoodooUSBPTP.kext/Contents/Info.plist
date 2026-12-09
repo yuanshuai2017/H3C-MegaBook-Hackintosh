@@ -15,9 +15,9 @@
 	<key>CFBundlePackageType</key>
 	<string>KEXT</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1.0</string>
+	<string>2.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>1.1.0</string>
+	<string>2.0.0</string>
 	<key>IOKitPersonalities</key>
 	<dict>
 		<key>H3C MegaBook 14 USB PTP</key>
@@ -27,9 +27,9 @@
 			<key>IOClass</key>
 			<string>VoodooUSBPTPDriver</string>
 			<key>IOProbeScore</key>
-			<integer>5000</integer>
+			<integer>200000</integer>
 			<key>IOProviderClass</key>
-			<string>IOHIDInterface</string>
+			<string>IOUSBHostInterface</string>
 			<key>LogicalMaxX</key>
 			<integer>1433</integer>
 			<key>LogicalMaxY</key>
@@ -38,13 +38,13 @@
 			<integer>10420</integer>
 			<key>PhysicalMaxY</key>
 			<integer>5220</integer>
-			<key>PrimaryUsage</key>
-			<integer>2</integer>
-			<key>PrimaryUsagePage</key>
+			<key>bConfigurationValue</key>
 			<integer>1</integer>
-			<key>ProductID</key>
+			<key>bInterfaceNumber</key>
+			<integer>1</integer>
+			<key>idProduct</key>
 			<integer>134</integer>
-			<key>VendorID</key>
+			<key>idVendor</key>
 			<integer>7247</integer>
 		</dict>
 		<key>HIDEventKernelKeyboard</key>
@@ -213,6 +213,8 @@
 		<string>1.2</string>
 		<key>com.apple.iokit.IOHIDFamily</key>
 		<string>2.0</string>
+		<key>com.apple.iokit.IOUSBHostFamily</key>
+		<string>1.2</string>
 		<key>com.apple.kpi.bsd</key>
 		<string>10.0.0</string>
 		<key>com.apple.kpi.dsep</key>

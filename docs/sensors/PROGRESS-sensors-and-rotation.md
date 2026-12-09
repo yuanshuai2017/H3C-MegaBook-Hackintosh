@@ -1,6 +1,6 @@
 # H3C MegaBook 14 — 屏幕旋转、传感器与原生集成进度同步
 
-**更新时间**：2026-12-09 13:51 (CST)
+**更新时间**：2026-12-09 16:36 (CST)
 **设备与系统**：H3C MegaBook 14（Core Ultra 5 228V Lunar Lake `0xBD`，Arc 130V `8086:64a0`，2880×1800 @ 120Hz OLED eDP `DisplayVendorID=0x148f / DisplayProductID=0x1428`），macOS 26.7.3 Tahoe (`Build 25G342`, `MacBookPro16,2`)
 
 ---
@@ -8,12 +8,13 @@
 ## 一、已完成并实机验证的里程碑
 
 ### 1. 内建屏四向旋转 + 苹果原生旋转（`0° / 90° / 180° / 270°`）
-- **驱动**：`/Library/Extensions/IntelXeFB.kext` (v6, AuxKC)
+- **驱动**：`/Library/Extensions/IntelXeFB.kext` (v8, AuxKC，已实机验证通过)
   - 源码隔离在 `/Users/yuanshuai/Desktop/others/IntelXeFB-rotate/`（上游 `/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver` 保持 100% 干净）。
   - 关键改动：
     - Metal 合成旋转（避开 Display 20.00 Tile4 硬件旋转）、`kSlots=12×32MB` 消除 `0xe00002be` 卡顿、`getPixelInformation()` 精确 `rb=w*4` 消除 `VENDOR_BUG / rowBytes too small`、发布 `IOFBProbeOptions = 0x400 (kIOFBSetTransform)`；
-    - **原生 `AppleBacklightDisplay` 挂载 + 双向 `brightness-probe` / `linear-brightness-probe`**：以 `"backlight"` 注册 `IntelXeBacklightHandler` + `getAppleSense()` 返回 `kPanelTFTConnect (2)`，使系统自带 `AppleBacklightDisplay` (`IOProbeScore=3000`) 取代 `AppleDisplay` 挂载，满足 `WindowServer` 沙盒权限；`linear-brightness` 恢复真正线性 nits 映射（消除二次 Gamma 压暗），F1/F2 与原生自动亮度滑块完全实时同步。
-  - **实测结果**：`MPDisplay.canChangeOrientation = 1`；苹果原生 `SLSSetDisplayRotation` 对 `0° / 90° / 180° / 270°` 全部返回 **`0`**，带原生黑屏淡入淡出过渡；`AppleBacklightDisplay` 原生在线，`DisplayServicesGetBrightness` 与 `DisplayServicesGetLinearBrightness^(1/2.2)` 精确一致，沙盒 0 报错。
+    - **原生 `AppleBacklightDisplay` 挂载 + 双向 `brightness-probe` / `linear-brightness-probe`**：以 `"backlight"` 注册 `IntelXeBacklightHandler` + `getAppleSense()` 返回 `kPanelTFTConnect (2)`，使系统自带 `AppleBacklightDisplay` (`IOProbeScore=3000`) 取代 `AppleDisplay` 挂载，满足 `WindowServer` 沙盒权限；`linear-brightness` 恢复真正线性 nits 映射（消除二次 Gamma 压暗），F1/F2 与原生自动亮度滑块完全实时同步；
+    - **v8 原生 `dsyp` 电源状态接口彻底修复空闲半暗与息屏唤醒亮度截断**：在 `IODisplayParameters` 发布 `gIODisplayPowerStateKey` (`"dsyp"`, `0=灭屏 / 1=空闲半暗 / 2=全亮`)——反汇编确认缺省 `"dsyp"` 时 `AppleBacklightDisplay::initPowerManagement()` 会硬编码 `fMaxBrightness=0xFF (255)`，导致唤醒时被截断为 `min(704, 255) = 255`（`33 nits`）；发布 `"dsyp"` 后 `AppleBacklightDisplay` 走原生 `dsyp=0/1/2` 路径，半暗柔和降至当前线性亮度的 25%，唤醒精确 100% 恢复 16-bit `fBlLin`（0 截断、0 漂移），并清理 `flush/commit` 对 `hist` 调试日志的刷屏。
+  - **实测结果**：`MPDisplay.canChangeOrientation = 1`；苹果原生 `SLSSetDisplayRotation` 对 `0° / 90° / 180° / 270°` 全部返回 **`0`**，带原生黑屏淡入淡出过渡；`AppleBacklightDisplay` 原生在线，`dsyp=2`，`DisplayServicesGetBrightness` 与 `DisplayServicesGetLinearBrightness^(1/2.2)` 精确一致，空闲半暗与息屏唤醒 100% 精确恢复原亮度，沙盒 0 报错。
 
 ### 2. 横屏 & 竖屏全套 2× Retina HiDPI @ 120 Hz（零系统补丁）
 - **配置**：`/Library/Displays/Contents/Resources/Overrides/DisplayVendorID-148f/DisplayProductID-1428`
@@ -46,18 +47,23 @@
   - **智能防打架**：自动检测并尊重在「系统设置 → 显示器」里手动切换的方向；系统原生「自动调节亮度」关闭时彻底保持手动不再偷偷接管；如偏好 60 Hz 快速无级调光，可在「高级选项」中显式开启「使用 App 60Hz 快速调光」。
 
 ### 5. `I2C4 (8086:a850)` Goodix `GXTP7386` 触摸屏 + 主动触控笔内核驱动
-- **驱动**：`/Volumes/OC/EFI/OC/Kexts/LnlI2CTouch.kext` (v3, `Kernel->Add[29]`)
-  - 源码：`/Users/yuanshuai/Desktop/others/LnlI2CTouch/`（独立 IOKit + `IOHIDDevice` kext，0 警告，16/16 宿主单测通过）。
+- **驱动**：`/Volumes/OC/EFI/OC/Kexts/LnlI2CTouch.kext` (v5.1, `Kernel->Add[29]`)
+  - 源码：`/Users/yuanshuai/Desktop/others/LnlI2CTouch/`（独立 IOKit + `IOHIDDevice` + `VoodooInput` MT2 混合桥接 kext，0 警告，45/45 宿主单测通过）。
   - **硬件**：Goodix `GXTP7386` (`0x27C6:0x0121`, I2C4 `0x5d @ 400 kHz`, HID-over-I2C `wHIDDescRegister=0x0001`, 871B 报告描述符，支持 10 点电容触控 + 4096 级压感/倾斜主动笔)。
-  - **传输与稳定性**：自适应动态长度轮询（空闲 16 ms / 85 µs 窥探、触控 8 ms），v2 实测 `pkt=2821, disp=2187, err=0`，`AppleUserHIDEventService` 原生接管。
-  - **S0ix 睡眠验证**：完整 `D3hot` 休眠/唤醒 + 睡眠前发 HID `SET_POWER SLEEP` / 唤醒恢复 `ON`，实测 `susp=1/1, err=0`，`S0ixStandby` 正常进入 `SLP_S0`（`6.00 s`）。
-  - **v3 交互与防误触升级（已装入 OC EFI 并重启实测通过）**：
-    - 默认 `90° / 270°` 触控方向已修正匹配 MegaBook 14；
-    - 启用 Goodix 硬件 `Confidence` 位防手掌/边缘误触；
-    - 延迟点击/防误触状态机：落指仅移动光标不抢先点击；`< 15 ms` 静电擦碰过滤；`15..450 ms` 轻点抬手触发清晰左键；移动超 `2.8 mm` 进入拖拽；静止长按 `650 ms` 触发干净右键；双指滚动零误点。
+  - **传输与稳定性**：自适应动态长度轮询（空闲 16 ms / 85 µs 窥探、触控 8 ms），v4 实测 `voodoo=1, pkt=7334, disp=1473, err=0`，原生多指手势实测可用。
+  - **S0ix 睡眠验证**：完整 `D3hot` 休眠/唤醒 + 睡眠前发 HID `SET_POWER SLEEP` 与 MT2 干净抬指复位 / 唤醒恢复 `ON`，实测 `susp=1/1, err=0`，`S0ixStandby` 正常进入 `SLP_S0`（`6.00 s`）。
+  - **v5.1 iPad 风格单指惯性滚动 + 原生 `VoodooInput` 多指手势（已装入 OC EFI 并实机验证通过）**：
+    - **单指（iPad 模式，`debug.lnltouch.one_finger_scroll=1` 默认开启）**：
+      - 轻点 = 左键点击（支持双击坐标吸附：`450 ms / 7.4 mm` 内第 2/3 下自动吸附到第 1 下精确像素且附带 `6 ms` 真实按键时长，确保 macOS 与 Electron 标题栏一次双击必中）；
+      - 落指直接滑动 = 合成等距双指位移经 `VoodooInput` → `AppleMultitouchDriver` 驱动**原生惯性滑行 + 回弹滚动**（恒定间距 2800 防止误触发捏合，支持四向旋转与系统自然滚动方向）；
+      - 按住停顿 `≥ 230 ms` 再拖，或轻点一次 `300 ms` 内再次按住拖（Tap-and-Drag）= **左键拖拽**（拖窗口/拉进度条/划选文字）；
+      - 原地长按 `650 ms` = 右键菜单；
+      - 可在菜单栏一键免重启切换回「鼠标单指拖拽模式」。
+    - **2–5 指原生 MT2 手势**：子服务 `LnlTouchMt2Nub` (`VoodooInputSupported = true`, `16000×10000` 16:10) 对接 `VoodooInput 1.1.6` → `AppleMultitouchDriver`（[LnlVoodooInputApi.h](file:///Users/yuanshuai/Desktop/others/LnlI2CTouch/LnlVoodooInputApi.h)），支持双指缩放/轻点右键与三/四/五指全部系统触控板手势，与「系统设置 → 触控板」实时同步，并修复 `fMt2Dispatched` 帧计数统计。
+    - **主动触控笔**：始终保持原生精确左/右键书写与拖拽。
   - **调试与应急 sysctl / boot-arg**：
-    - `debug.lnltouch.info` / `last` / `rdesc` / `rotation` / `enabled` / `swap_90_270` / `flip_x` / `flip_y`
-    - 应急 boot-arg：`-lnltouch_off`（完全停用），回滚脚本：[rollback_lnltouch.sh](file:///Users/yuanshuai/Desktop/others/LnlI2CTouch/scripts/rollback_lnltouch.sh)
+    - `debug.lnltouch.info` / `last` / `rdesc` / `rotation` / `enabled` / `mt2` / `one_finger_scroll` / `swap_90_270` / `natural_scroll` / `poll_ms`
+    - 应急 boot-arg：`-lnltouch_off`（完全停用）、`-lnltouch_no_mt2`（仅关闭 VoodooInput MT2 桥接）；回滚脚本：[rollback_lnltouch.sh](file:///Users/yuanshuai/Desktop/others/LnlI2CTouch/scripts/rollback_lnltouch.sh)
 
 ---
 
@@ -65,11 +71,11 @@
 
 | 组件 | 路径 | SHA-256 (前 16 位) |
 |---|---|---|
-| `IntelXeFB.kext` v6 | `/Library/Extensions/IntelXeFB.kext` | `897e3b01c3035b43` |
+| `IntelXeFB.kext` v8 | `/Library/Extensions/IntelXeFB.kext` | `861b7af8b312401e` |
 | `LnlI2CSensors.kext` v4 | `/Volumes/OC/EFI/OC/Kexts/LnlI2CSensors.kext` | `b665c862c18e699a` |
-| `LnlI2CTouch.kext` v3 | `/Volumes/OC/EFI/OC/Kexts/LnlI2CTouch.kext` | `834f36afe6d89d57` |
+| `LnlI2CTouch.kext` v5.1 | `/Volumes/OC/EFI/OC/Kexts/LnlI2CTouch.kext` | `03b5dd01118350a6` |
 | HiDPI 覆盖文件 | `/Library/Displays/Contents/Resources/Overrides/DisplayVendorID-148f/DisplayProductID-1428` | `124e0e650f24d280` |
-| 菜单栏 App | `/Applications/MegaBookSensors.app` | `3bf40263fd4d3241` |
+| 菜单栏 App | `/Applications/MegaBookSensors.app` | `c199081b98e0b572` |
 | 菜单栏 App 图标 | `/Applications/MegaBookSensors.app/Contents/Resources/AppIcon.icns` | `bae143f4b906f756` |
 | 旋转 CLI（内置） | `/Applications/MegaBookSensors.app/Contents/MacOS/rotate_display` | `61ac3ca2f4a97706` |
 
@@ -79,6 +85,11 @@
 - `config.plist.bak.pre_lnlsensors`（及各时间戳备份）→ 回滚脚本：[rollback_lnlsensors.sh](file:///Users/yuanshuai/Desktop/others/LnlI2CSensors/scripts/rollback_lnlsensors.sh)
 - `config.plist.bak.pre_lnltouch`（及各时间戳备份）→ 回滚脚本：[rollback_lnltouch.sh](file:///Users/yuanshuai/Desktop/others/LnlI2CTouch/scripts/rollback_lnltouch.sh)
 - `DisplayProductID-1428.bak` → 回滚脚本：[rollback_hidpi_override.sh](file:///Users/yuanshuai/Desktop/others/IntelXeFB-rotate/scripts/rollback_hidpi_override.sh)
+
+### 独立开源仓库（已整理并完成首次提交）
+- 本地仓库路径：`/Users/yuanshuai/Desktop/others/LnlI2CSensors-macOS`（分支 `main`，commit `bd43676`，MIT License）
+- 包含：`LnlI2CSensors/`（I2C2 BMI323 + CM3218 + VirtualSMC ALS）、`LnlI2CTouch/`（I2C4 Goodix GXTP7386 + iPad 单指惯性滚动 + VoodooInput MT2）、`MegaBookSensorsApp/`（原生菜单栏 App + `rotate_display.c` + 图标）、`overrides/DisplayProductID-1428`、`test.sh`（66/66 宿主单测全过）与中英双语 `README.md`。
+- 远端已指向 `https://github.com/yuanshuai2017/LnlI2CSensors-macOS.git`（在 GitHub 新建空仓库后 `git push -u origin main` 即可推送）。
 
 ---
 
