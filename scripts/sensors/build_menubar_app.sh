@@ -21,6 +21,9 @@ clang -O2 -Wall -Wextra -fobjc-arc \
 
 cp "${ROTATE_BIN}" "${OUT_APP}/Contents/MacOS/rotate_display"
 chmod +x "${OUT_APP}/Contents/MacOS/MegaBookSensors" "${OUT_APP}/Contents/MacOS/rotate_display"
+if [[ -f "${ROOT}/app/AppIcon.icns" ]]; then
+  cp "${ROOT}/app/AppIcon.icns" "${OUT_APP}/Contents/Resources/AppIcon.icns"
+fi
 
 cat > "${OUT_APP}/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -31,6 +34,8 @@ cat > "${OUT_APP}/Contents/Info.plist" <<'EOF'
   <string>zh_CN</string>
   <key>CFBundleExecutable</key>
   <string>MegaBookSensors</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
   <string>io.github.megabook.sensors</string>
   <key>CFBundleInfoDictionaryVersion</key>
@@ -69,6 +74,8 @@ sleep 0.3
 # Install to /Applications and launch!
 rm -rf "${INSTALL_APP}"
 cp -R "${OUT_APP}" "${INSTALL_APP}"
+touch "${INSTALL_APP}"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "${INSTALL_APP}" >/dev/null 2>&1 || true
 open "${INSTALL_APP}"
 
 echo "Built & launched: ${INSTALL_APP}"

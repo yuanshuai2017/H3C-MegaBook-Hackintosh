@@ -1,6 +1,6 @@
 # H3C MegaBook 14 — 屏幕旋转、传感器与原生集成进度同步
 
-**更新时间**：2026-12-09 01:41 (CST)
+**更新时间**：2026-12-09 13:51 (CST)
 **设备与系统**：H3C MegaBook 14（Core Ultra 5 228V Lunar Lake `0xBD`，Arc 130V `8086:64a0`，2880×1800 @ 120Hz OLED eDP `DisplayVendorID=0x148f / DisplayProductID=0x1428`），macOS 26.7.3 Tahoe (`Build 25G342`, `MacBookPro16,2`)
 
 ---
@@ -8,10 +8,12 @@
 ## 一、已完成并实机验证的里程碑
 
 ### 1. 内建屏四向旋转 + 苹果原生旋转（`0° / 90° / 180° / 270°`）
-- **驱动**：`/Library/Extensions/IntelXeFB.kext` (v4, AuxKC)
+- **驱动**：`/Library/Extensions/IntelXeFB.kext` (v6, AuxKC)
   - 源码隔离在 `/Users/yuanshuai/Desktop/others/IntelXeFB-rotate/`（上游 `/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver` 保持 100% 干净）。
-  - 关键改动：Metal 合成旋转（避开 Display 20.00 Tile4 硬件旋转）、`kSlots=12×32MB` 消除 `0xe00002be` 卡顿、`getPixelInformation()` 精确 `rb=w*4` 消除 `VENDOR_BUG / rowBytes too small`、发布 `IOFBProbeOptions = 0x400 (kIOFBSetTransform)`。
-  - **实测结果**：`MPDisplay.canChangeOrientation = 1`；苹果原生 `SLSSetDisplayRotation` 对 `0° / 90° / 180° / 270°` 全部返回 **`0`**，带原生黑屏淡入淡出过渡，系统设置 → 显示器「旋转」下拉菜单可原生使用。
+  - 关键改动：
+    - Metal 合成旋转（避开 Display 20.00 Tile4 硬件旋转）、`kSlots=12×32MB` 消除 `0xe00002be` 卡顿、`getPixelInformation()` 精确 `rb=w*4` 消除 `VENDOR_BUG / rowBytes too small`、发布 `IOFBProbeOptions = 0x400 (kIOFBSetTransform)`；
+    - **原生 `AppleBacklightDisplay` 挂载 + 双向 `brightness-probe` / `linear-brightness-probe`**：以 `"backlight"` 注册 `IntelXeBacklightHandler` + `getAppleSense()` 返回 `kPanelTFTConnect (2)`，使系统自带 `AppleBacklightDisplay` (`IOProbeScore=3000`) 取代 `AppleDisplay` 挂载，满足 `WindowServer` 沙盒权限；`linear-brightness` 恢复真正线性 nits 映射（消除二次 Gamma 压暗），F1/F2 与原生自动亮度滑块完全实时同步。
+  - **实测结果**：`MPDisplay.canChangeOrientation = 1`；苹果原生 `SLSSetDisplayRotation` 对 `0° / 90° / 180° / 270°` 全部返回 **`0`**，带原生黑屏淡入淡出过渡；`AppleBacklightDisplay` 原生在线，`DisplayServicesGetBrightness` 与 `DisplayServicesGetLinearBrightness^(1/2.2)` 精确一致，沙盒 0 报错。
 
 ### 2. 横屏 & 竖屏全套 2× Retina HiDPI @ 120 Hz（零系统补丁）
 - **配置**：`/Library/Displays/Contents/Resources/Overrides/DisplayVendorID-148f/DisplayProductID-1428`
@@ -28,19 +30,34 @@
     - 注册全套 9 个 SMC ALS 键（`AL! / ALI0 / ALI1 / ALRV / ALV0 / ALV1 / LKSB / LKSS / MSLD`），将 CM3218 毫勒克斯换算为 18.14 定点 lux 上报并触发 `0x2a` 中断；
     - 自动发布 `ACPI0008` 子节点（无需 SSDT），系统自带 `AppleSMCLMU.kext`（`AppleLMUController` + `AmbientLightSensorHID.plugin`）原生挂载。
     - **实测结果**：`HasALC=1`、`ALCEnabled=True`，系统设置 → 显示器已点亮原生「自动调节亮度」开关，`corebrightnessd` 正在主动平滑调光（当前 `debug.intelxefb_bl: 445`）。
-  - **S0ix 睡眠验证**：`LnlI2CSensors` 完整实现 `D3hot` 休眠/唤醒，v3 实测 `susp=1/1`、`SLP_S0` 正常驻留，零退化（v4 加 `ACPI0008`/`AppleLMUController` 后建议下次随手再复测一次睡眠）。
+  - **S0ix 睡眠验证**：`LnlI2CSensors` v4 与 `LnlI2CTouch` v2 同时加载下实测 `susp=1/1, err=0`，`S0ixStandby` 正常进入 `Sleep type 7` 并记录硬件 `SLP_S0` 驻留（`6.00 s`），零阻塞、零退化。
   - **调试与热调 sysctl**：
     - `debug.lnlsensors.info` / `accel` / `als` / `poll_ms` / `enabled`
     - `debug.lnlsensors.als_scale`（默认 `8`，范围 `1..100`，免重启热调黑框玻璃透光倍率）
     - 应急 boot-arg：`-lnlsensors_off`（完全停用）、`-lnlsensors_no_vsmc`（仅关闭 VirtualSMC 桥接）
 
 ### 4. 顶部菜单栏原生控制组件 `/Applications/MegaBookSensors.app`
-- 源码：[MegaBookSensors.m](file:///Users/yuanshuai/Desktop/others/LnlI2CSensors/app/MegaBookSensors.m)，内置打包最新 [rotate_display.c](file:///Users/yuanshuai/Desktop/others/IntelXeFB-rotate/tools/rotate_display.c)。
+- 源码：[MegaBookSensors.m](file:///Users/yuanshuai/Desktop/others/LnlI2CSensors/app/MegaBookSensors.m)，图标：[AppIcon.icns](file:///Users/yuanshuai/Desktop/others/LnlI2CSensors/app/AppIcon.icns)（源图 [AppIcon_1024.png](file:///Users/yuanshuai/Desktop/others/LnlI2CSensors/app/AppIcon_1024.png)），内置打包最新 [rotate_display.c](file:///Users/yuanshuai/Desktop/others/IntelXeFB-rotate/tools/rotate_display.c)。
 - 功能：
-  - 实时显示方向、照度（lux）、亮度、三轴重力；
-  - 一键开关自动旋转 / 自动亮度、手动切 `0°/90°/180°/270°`、交换左右竖屏、开机自动启动；
-  - 默认走苹果原生 `SLSSetDisplayRotation` + 自动保持横竖屏 2× Retina HiDPI；
-  - **智能防打架**：自动检测并尊重在「系统设置 → 显示器」里手动切换的方向；系统原生「自动调节亮度」开启时自动退让给 `corebrightnessd`，关闭时自动接管为 60 Hz 快速无级调光。
+  - 顶部菜单简洁实时概览（方向、光线 lux、亮度、调光模式、触摸屏状态）；
+  - 中文分项「硬件与驱动状态」弹窗（重力 / 光线 / 触摸屏 / OLED 背光状态与休眠统计 + 一键「复制原始调试信息」）；
+  - 一键开关自动旋转 / 自动亮度（直接联动 macOS 原生开关） / **启用触摸屏 (`⌘T`)**、手动切 `0°/90°/180°/270°`、交换左右竖屏、开机自动启动；
+  - 默认走苹果原生 `SLSSetDisplayRotation` + 自动保持横竖屏 2× Retina HiDPI + 实时同步旋转角度到 `debug.lnltouch.rotation`；
+  - **智能防打架**：自动检测并尊重在「系统设置 → 显示器」里手动切换的方向；系统原生「自动调节亮度」关闭时彻底保持手动不再偷偷接管；如偏好 60 Hz 快速无级调光，可在「高级选项」中显式开启「使用 App 60Hz 快速调光」。
+
+### 5. `I2C4 (8086:a850)` Goodix `GXTP7386` 触摸屏 + 主动触控笔内核驱动
+- **驱动**：`/Volumes/OC/EFI/OC/Kexts/LnlI2CTouch.kext` (v3, `Kernel->Add[29]`)
+  - 源码：`/Users/yuanshuai/Desktop/others/LnlI2CTouch/`（独立 IOKit + `IOHIDDevice` kext，0 警告，16/16 宿主单测通过）。
+  - **硬件**：Goodix `GXTP7386` (`0x27C6:0x0121`, I2C4 `0x5d @ 400 kHz`, HID-over-I2C `wHIDDescRegister=0x0001`, 871B 报告描述符，支持 10 点电容触控 + 4096 级压感/倾斜主动笔)。
+  - **传输与稳定性**：自适应动态长度轮询（空闲 16 ms / 85 µs 窥探、触控 8 ms），v2 实测 `pkt=2821, disp=2187, err=0`，`AppleUserHIDEventService` 原生接管。
+  - **S0ix 睡眠验证**：完整 `D3hot` 休眠/唤醒 + 睡眠前发 HID `SET_POWER SLEEP` / 唤醒恢复 `ON`，实测 `susp=1/1, err=0`，`S0ixStandby` 正常进入 `SLP_S0`（`6.00 s`）。
+  - **v3 交互与防误触升级（已装入 OC EFI 并重启实测通过）**：
+    - 默认 `90° / 270°` 触控方向已修正匹配 MegaBook 14；
+    - 启用 Goodix 硬件 `Confidence` 位防手掌/边缘误触；
+    - 延迟点击/防误触状态机：落指仅移动光标不抢先点击；`< 15 ms` 静电擦碰过滤；`15..450 ms` 轻点抬手触发清晰左键；移动超 `2.8 mm` 进入拖拽；静止长按 `650 ms` 触发干净右键；双指滚动零误点。
+  - **调试与应急 sysctl / boot-arg**：
+    - `debug.lnltouch.info` / `last` / `rdesc` / `rotation` / `enabled` / `swap_90_270` / `flip_x` / `flip_y`
+    - 应急 boot-arg：`-lnltouch_off`（完全停用），回滚脚本：[rollback_lnltouch.sh](file:///Users/yuanshuai/Desktop/others/LnlI2CTouch/scripts/rollback_lnltouch.sh)
 
 ---
 
@@ -48,25 +65,27 @@
 
 | 组件 | 路径 | SHA-256 (前 16 位) |
 |---|---|---|
-| `IntelXeFB.kext` v4 | `/Library/Extensions/IntelXeFB.kext` | `b05bfeb41213b272` |
+| `IntelXeFB.kext` v6 | `/Library/Extensions/IntelXeFB.kext` | `897e3b01c3035b43` |
 | `LnlI2CSensors.kext` v4 | `/Volumes/OC/EFI/OC/Kexts/LnlI2CSensors.kext` | `b665c862c18e699a` |
+| `LnlI2CTouch.kext` v3 | `/Volumes/OC/EFI/OC/Kexts/LnlI2CTouch.kext` | `834f36afe6d89d57` |
 | HiDPI 覆盖文件 | `/Library/Displays/Contents/Resources/Overrides/DisplayVendorID-148f/DisplayProductID-1428` | `124e0e650f24d280` |
-| 菜单栏 App | `/Applications/MegaBookSensors.app` | `e9a4b3b01a6351b7` |
+| 菜单栏 App | `/Applications/MegaBookSensors.app` | `3bf40263fd4d3241` |
+| 菜单栏 App 图标 | `/Applications/MegaBookSensors.app/Contents/Resources/AppIcon.icns` | `bae143f4b906f756` |
 | 旋转 CLI（内置） | `/Applications/MegaBookSensors.app/Contents/MacOS/rotate_display` | `61ac3ca2f4a97706` |
 
 ### 备份与一键回滚
 所有原始备份均保存在 `/Users/yuanshuai/Desktop/others/backups/`：
 - `IntelXeFB.kext.bak.pre_rotate` → 回滚脚本：[rollback_rotate_fb.sh](file:///Users/yuanshuai/Desktop/others/IntelXeFB-rotate/scripts/rollback_rotate_fb.sh)
 - `config.plist.bak.pre_lnlsensors`（及各时间戳备份）→ 回滚脚本：[rollback_lnlsensors.sh](file:///Users/yuanshuai/Desktop/others/LnlI2CSensors/scripts/rollback_lnlsensors.sh)
+- `config.plist.bak.pre_lnltouch`（及各时间戳备份）→ 回滚脚本：[rollback_lnltouch.sh](file:///Users/yuanshuai/Desktop/others/LnlI2CTouch/scripts/rollback_lnltouch.sh)
 - `DisplayProductID-1428.bak` → 回滚脚本：[rollback_hidpi_override.sh](file:///Users/yuanshuai/Desktop/others/IntelXeFB-rotate/scripts/rollback_hidpi_override.sh)
 
 ---
 
 ## 三、待办 / 后续可选方向
 
-1. **v4 睡眠回归复测**（优先级高，1 分钟）：合盖或 `pmset sleepnow` 睡 20 秒唤醒，跑 `sysctl debug.lnlsensors.info` + `/Users/yuanshuai/Desktop/sleep/scripts/s0ix-status.sh`，确认加上 `VirtualSMC` ALS + `AppleLMUController` 后 `susp=1/1` 且 S0ix 仍零退化。
+1. **v6 + `AppleBacklightDisplay` 睡眠回归复测（可选，1 分钟）**：合盖或 `pmset sleepnow` 睡 20 秒唤醒，跑 `/Users/yuanshuai/Desktop/sleep/scripts/s0ix-status.sh` 与菜单栏状态弹窗，确认挂上 `AppleBacklightDisplay` 后 S0ix 与唤醒亮度恢复仍零退化。
 2. **原生自动亮度手感微调（可选）**：
-   - 如觉开机偏暗或环境光偏敏感，可免重启调 `sudo sysctl -w debug.lnlsensors.als_scale=12`（调高更亮）或 `4`（调低更暗）；
-   - 如更喜欢菜单栏 App 的 60 Hz 快速丝滑响应，直接关掉系统设置里的「自动调节亮度」即可无缝切换。
-3. **原生旋转切 90°/270° 后的默认模式**：目前从系统设置点 `90°` 时 macOS 默认落在 `1800×2880 (1×) @ 60Hz`（从菜单栏/自动旋转则会自动切到 `900×1440 (2×) @ 120Hz`）；如需系统设置手动点 `90°` 后也自动切 2× @ 120Hz，可让 `MegaBookSensors` 检测到外部切入竖屏 1× 时自动补切一次 2× @ 120Hz。
-4. **下一硬件里程碑（可选）**：`I2C4 (8086:a850)` **Goodix `GXTP7386` 触摸屏**驱动 + 随屏幕旋转同步变换触控坐标。
+   - 如觉环境光偏暗或偏亮，可免重启调 `sudo sysctl -w debug.lnlsensors.als_scale=12`（调高更亮）或 `4`（调低更暗）；
+   - 如更喜欢菜单栏 App 的 60 Hz 快速丝滑响应，可在菜单栏「高级选项 → 使用 App 60Hz 快速调光」显式开启。
+3. **原生旋转切 90°/270° 后的默认模式（可选）**：目前从系统设置点 `90°` 时 macOS 默认落在 `1800×2880 (1×) @ 60Hz`（从菜单栏/自动旋转则会自动切到 `900×1440 (2×) @ 120Hz`）；如需系统设置手动点 `90°` 后也自动切 2× @ 120Hz，可让 `MegaBookSensors` 检测到外部切入竖屏 1× 时自动补切一次 2× @ 120Hz。
