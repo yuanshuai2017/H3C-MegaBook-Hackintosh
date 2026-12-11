@@ -1,6 +1,6 @@
 # H3C MegaBook 14 — 屏幕旋转、传感器与原生集成进度同步
 
-**更新时间**：2026-12-09 16:48 (CST)
+**更新时间**：2026-12-11 15:07 (CST)
 **设备与系统**：H3C MegaBook 14（Core Ultra 5 228V Lunar Lake `0xBD`，Arc 130V `8086:64a0`，2880×1800 @ 120Hz OLED eDP `DisplayVendorID=0x148f / DisplayProductID=0x1428`），macOS 26.7.3 Tahoe (`Build 25G342`, `MacBookPro16,2`)
 
 ---
@@ -23,7 +23,7 @@
   - **实测竖屏 2× Retina 模式**（均支持 120 Hz / 60 Hz）：`800×1280`、`900×1440 (px 1800×2880 原生点对点)`、`1050×1680`、`1124×1800`、`1200×1920`。
 
 ### 3. `I2C2 (8086:a87a)` 物理双传感器内核驱动 + 原生 macOS 自动亮度
-- **驱动**：`/Volumes/OC/EFI/OC/Kexts/LnlI2CSensors.kext` (v4, `Kernel->Add[28]`)
+- **驱动**：`/Volumes/OC/EFI/OC/Kexts/LnlI2CSensors.kext` (v5, `Kernel->Add[28]`)
   - 源码：`/Users/yuanshuai/Desktop/others/LnlI2CSensors/`（独立 IOKit kext，0 警告，21/21 宿主单测通过）。
   - **加速度计**：Bosch **BMI323** (`0x69`, `id=0x43`, 2-dummy-byte 16-bit LE 协议, ACPI `ROTM=[0,1,0;-1,0,0;0,0,-1]`)，5 Hz 轮询，`err=0`。
   - **环境光传感器**：Capella/Vishay **CM3218/CM32181** (`0x29`, 100 kHz SMBus, 自动量程)，1 Hz 轮询，`err=0`。
@@ -34,7 +34,7 @@
   - **S0ix 睡眠验证**：`LnlI2CSensors` v4 与 `LnlI2CTouch` v2 同时加载下实测 `susp=1/1, err=0`，`S0ixStandby` 正常进入 `Sleep type 7` 并记录硬件 `SLP_S0` 驻留（`6.00 s`），零阻塞、零退化。
   - **调试与热调 sysctl**：
     - `debug.lnlsensors.info` / `accel` / `als` / `poll_ms` / `enabled`
-    - `debug.lnlsensors.als_scale`（默认 `8`，范围 `1..100`，免重启热调黑框玻璃透光倍率）
+    - `debug.lnlsensors.als_scale`（默认 `8`，范围 `1..100`，免重启热调黑框玻璃透光倍率）与 `debug.lnlsensors.als_min_lux`（默认 `2`，范围 `0..100`，防止遮挡传感器/暗室时上报 0 lux 导致自动亮度掉到 0% 黑屏）
     - 应急 boot-arg：`-lnlsensors_off`（完全停用）、`-lnlsensors_no_vsmc`（仅关闭 VirtualSMC 桥接）
 
 ### 4. 顶部菜单栏原生控制组件 `/Applications/MegaBookSensors.app`
@@ -72,7 +72,7 @@
 | 组件 | 路径 | SHA-256 (前 16 位) |
 |---|---|---|
 | `IntelXeFB.kext` v8 | `/Library/Extensions/IntelXeFB.kext` | `861b7af8b312401e` |
-| `LnlI2CSensors.kext` v4 | `/Volumes/OC/EFI/OC/Kexts/LnlI2CSensors.kext` | `b665c862c18e699a` |
+| `LnlI2CSensors.kext` v5 | `/Volumes/OC/EFI/OC/Kexts/LnlI2CSensors.kext` | `27c29cdeb6e0749e` |
 | `LnlI2CTouch.kext` v5.1 | `/Volumes/OC/EFI/OC/Kexts/LnlI2CTouch.kext` | `03b5dd01118350a6` |
 | HiDPI 覆盖文件 | `/Library/Displays/Contents/Resources/Overrides/DisplayVendorID-148f/DisplayProductID-1428` | `124e0e650f24d280` |
 | 菜单栏 App | `/Applications/MegaBookSensors.app` | `c199081b98e0b572` |
@@ -87,7 +87,7 @@
 - `DisplayProductID-1428.bak` → 回滚脚本：[rollback_hidpi_override.sh](file:///Users/yuanshuai/Desktop/others/IntelXeFB-rotate/scripts/rollback_hidpi_override.sh)
 
 ### 独立开源仓库与 GitHub 同步
-- **传感器 + 触摸屏 + 菜单栏 App**：https://github.com/yuanshuai2017/LnlI2CSensors-macOS（本地 `/Users/yuanshuai/Desktop/others/LnlI2CSensors-macOS`，分支 `main`，commit `ecdf171`，MIT License；含 `LnlI2CSensors/`、`LnlI2CTouch/`、`MegaBookSensorsApp/`、`overrides/`、`test.sh` 66/66 宿主单测及跨机型移植指南）。
+- **传感器 + 触摸屏 + 菜单栏 App**：https://github.com/yuanshuai2017/LnlI2CSensors-macOS（本地 `/Users/yuanshuai/Desktop/others/LnlI2CSensors-macOS`，分支 `main`，commit `cf60505`，MIT License；含 `LnlI2CSensors/`、`LnlI2CTouch/`、`MegaBookSensorsApp/`、`overrides/`、`test.sh` 66/66 宿主单测及跨机型移植指南）。
 - **显卡四向旋转 + 原生背光分支**：https://github.com/yuanshuai2017/intel-gpu-macos-driver/tree/lnl-130v-rotate-backlight（本地 `/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver`，基于 `lnl-130v-typec-display @ 20930b0` 拉出独立分支 `lnl-130v-rotate-backlight`，commit `a5213cc`，2156/2156 单测通过，原 `lnl-130v-typec-display` 与 PR 分支零污染）。
 
 ---
