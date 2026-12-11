@@ -1,19 +1,21 @@
 # Intel Arc 130V（Lunar Lake `8086:64a0`）驱动项目状态汇总
 
-> **更新日期**：2026-12-08  
-> **目标硬件**：H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`）· Intel Core Ultra 5 228V（Lunar Lake `model 0xBD`，4P + 4 LP-E，32 GB LPDDR5X-8533）· Intel Arc 130V（Xe2_LPG Graphics `20.04` / Media `20.00 rev 4` / Display `20.00`）· 14" EDO OLED `2880×1800 @ 120/60 Hz`（eDP DSC，`10..507 nits`）+ Type-C 扩展坞外接 `G72 Max` `2560×1440 @ 60/120 Hz`（HiDPI `1920×1080@2x` / `3840×2160`）  
+> **更新日期**：2026-12-10  
+> **目标硬件**：H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`）· Intel Core Ultra 5 228V（Lunar Lake `model 0xBD`，4P + 4 LP-E，32 GB LPDDR5X-8533）· Intel Arc 130V（Xe2_LPG Graphics `20.04` / Media `20.00 rev 4` / Display `20.00`）· 14" EDO OLED `2880×1800 @ 120/60 Hz`（eDP DSC，`10..507 nits`）+ Type-C 外接 `G72 Max` `2560×1440 @ 60/120/144/165/180/200 Hz` & `S24e-20` `1920×1080 @ 75 Hz`  
 > **目标系统**：macOS 26.7.3 Tahoe（`Darwin 25.6.0`），SMBIOS `MacBookPro16,2`  
-> **驱动子仓**：`https://github.com/yuanshuai2017/intel-gpu-macos-driver`（PR 基线分支 `origin/lnl-130v` @ `d2f86de` 保持不动；Type-C 外接显示新分支 `origin/lnl-130v-typec-display` @ `20930b0`，仅推送 `origin`，禁止推送 `upstream`）
+> **驱动子仓**：`https://github.com/yuanshuai2017/intel-gpu-macos-driver`（PR #17 基线分支 `origin/lnl-130v` @ `d2f86de` / `origin/pr/lunar-lake` @ `4602fad` 保持不动；Type-C 外接显示分支 `origin/lnl-130v-typec-display` @ `bafb99f`；内屏 4 向旋转与原生背光分支 `origin/lnl-130v-rotate-backlight` @ `d28bed6`；仅推送 `origin`，禁止推送 `upstream`）  
+> **通用 HiDPI 独立仓**：`https://github.com/yuanshuai2017/universal-macos-hidpi`（`main` @ `1139ecb`）
 
 ---
 
 ## 1. 当前进度与状态摘要
 
 - **最新 Commit**：
-  - **外接显示新分支**：`20930b0`（`origin/lnl-130v-typec-display`，基于 `d2f86de` 切出）—— 新增 **Lunar Lake Display 20.00 通用 Type-C DP Alt Mode 外接显示器完整支持（Pipe B + C20 PHY + PICA/FIA、60/75/120 Hz 无缝切换、热重启释放 UEFI 残留 TC PHY 占用 + PICA HPD IRQ 双重复位 `b890392`、带坞冷/热启与热插拔、双屏 S0 Deep Idle + Display DC9 + `GFX0` PCI D3hot 完整休眠秒醒 `20930b0`、Pipe B 硬中断 VBLANK + 零拷贝翻页 + 原生 256×256 硬件光标、多屏 `surfvram_wsfull` 与 `NVMTL` 4K HiDPI 中间层同步阻塞根治，以及支持 1080p/2K/4K/5K/16:10/21:9/3:2 解锁原生苹果 Retina 图标菜单的通用一键多屏 `hidpi.sh` `827ec92`）**
-  - **PR 合并基线分支**：`d2f86de`（`origin/lnl-130v`，同步 `origin/pr/lunar-lake` @ `4602fad`）保持不动以待上游合并
-- **核心版本**：`IntelXe.kext` `0.1.7`（含多屏 `surfvram_wsfull` 遍历修复 + LNL 默认 `tlb_inring=2` + `GFX0` PCI D3hot + 共享 Flat-CCS `surfvram_ccs=1` + Media VCS0 PG）· `IntelXeFB.kext` `0.1.7`（含 Type-C DP Alt Mode Pipe B + C20 PHY + 120Hz 零拷贝翻页 + Pipe B 硬件光标 + Phase 4 DC9 + DMC v2.29 + DC6）· `NMXAccel.kext` `0.1.7`（含多头 `gNmxScan[16]` / `gNmxPresented[32]` + `surfvram`/scanout 互斥）· `HybridPM.kext` `0.1.7`（含 `Package_Control` 修复 + LNL 默认 `epp=64`）· `NVMTLDriver`（含 12 槽 scanout + `g_ws_surf` 128 槽写追踪修复 + `3d5bd1f` + Safari `nvmtl_companion`）
-- **核心状态总览**：**桌面 Metal 硬件加速、2.8K 120Hz OLED 内屏 + Type-C 外接 1080p/2K 高刷 HiDPI 双屏（含带坞冷/热启、热插拔、双屏 S0 Deep Idle + DC9 + `GFX0` PCI D3hot 休眠秒醒、双屏硬件光标、100% Phase 4 零拷贝翻页）、全格式视频硬解/硬编（含 Safari 4K 零拷贝硬解）均已达成日常可用（零 `CAT/fault/ban/TDR`）**
+  - **内屏旋转与原生背光分支（叠在 `typec-display` 之上）**：`d28bed6`（`origin/lnl-130v-rotate-backlight`，基于 `bafb99f` 1-commit 干净叠加）—— 新增 **内屏 4 向旋转（0°/90°/180°/270°，Metal 合成 + `SLSSetDisplayRotation` 返回 0 + 竖屏 HiDPI 有效标志）与原生 `AppleBacklightDisplay`（`IOProbeScore=3000`）/ 真线性亮度曲线 / 原生 `dsyp` 休眠半暗亮度精准恢复**
+  - **外接显示分支**：`bafb99f`（`origin/lnl-130v-typec-display`，基于 `d2f86de` 切出）—— 新增 **Lunar Lake Display 20.00 通用 Type-C DP Alt Mode 外接显示器完整支持（Pipe B + C20 PHY + PICA/FIA、60–200 Hz 多刷新率切换、`kMaxBProg=512` 修复高刷多档显示器如 G72 Max 6 刷新率 202 timing 截断并解锁 5 格原生苹果 Retina 图标 `bafb99f`、热重启释放 UEFI 残留 TC PHY 占用 + PICA HPD IRQ 双重复位 `b890392`、带坞冷/热启与热插拔、双屏 S0 Deep Idle + Display DC9 + `GFX0` PCI D3hot 完整休眠秒醒 `20930b0`、Pipe B 硬中断 VBLANK + 零拷贝翻页 + 原生 256×256 硬件光标、多屏 `surfvram_wsfull` 与 `NVMTL` 4K HiDPI 中间层同步阻塞根治，以及通用一键多屏 `hidpi.sh` `827ec92`）**
+  - **PR #17 合并基线分支**：`d2f86de`（`origin/lnl-130v`，同步 `origin/pr/lunar-lake` @ `4602fad`）保持不动——上游作者已将 PR #17 与 S0ix/DC9/D3hot 更新整合进 `0.1.8` 之后的集成分支，待合入 `upstream/main` 后开展清单验收并依次 rebase 提后续 PR
+- **核心版本**：`IntelXe.kext` `0.1.7`（含多屏 `surfvram_wsfull` 遍历修复 + LNL 默认 `tlb_inring=2` + `GFX0` PCI D3hot + 共享 Flat-CCS `surfvram_ccs=1` + Media VCS0 PG）· `IntelXeFB.kext` `0.1.7`（`sha256: 3b8e4d23edc93db1`，含内屏 4 向旋转 + 原生 `AppleBacklightDisplay`/`dsyp` + Type-C Pipe B `kMaxBProg=512` + C20 PHY + 高刷零拷贝翻页 + 双屏硬件光标 + Phase 4 DC9 + DMC v2.29 + DC6）· `NMXAccel.kext` `0.1.7`（含多头 `gNmxScan[16]` / `gNmxPresented[32]` + `surfvram`/scanout 互斥）· `HybridPM.kext` `0.1.7`（含 `Package_Control` 修复 + LNL 默认 `epp=64`）· `NVMTLDriver`（含 12 槽 scanout + `g_ws_surf` 128 槽写追踪修复 + `3d5bd1f` + Safari `nvmtl_companion`）
+- **核心状态总览**：**桌面 Metal 硬件加速、2.8K 120Hz OLED 内屏（含 4 向旋转 + 原生 `AppleBacklightDisplay` / `dsyp` 背光）+ Type-C 外接 1080p/2K 高刷（最高 200Hz）原生 Retina 图标 HiDPI 双屏（含带坞冷/热启、热插拔、双屏 S0 Deep Idle + DC9 + `GFX0` PCI D3hot 休眠秒醒、双屏硬件光标、100% Phase 4 零拷贝翻页）、全格式视频硬解/硬编（含 Safari 4K 零拷贝硬解）均已达成日常可用（零 `CAT/fault/ban/TDR`）**
 
 ### 已完成并实机冷启验证的功能
 | 模块 | 状态 | 关键提交与实测指标 |
@@ -26,7 +28,9 @@
 | Safari Metal + 4K 硬件视频解码 | ✅ 稳定 | `NVMTLDevice.m` 改用 `nvmtl_companion()` 加载 SSV 内解码库 + `nvmtl_vk.c` 沙盒拒绝缓存；一键脚本 `user/tools/install-safari-ssv.sh`（CI 自动打包预改写 `@loader_path` 解码库与 `sigcheck`）；实测 `com.apple.WebKit.GPU` 4K H.264 Vulkan Video 直解 **1147 帧 / 0 CPU copy / 0 errors**，`VCS0` 中断 `3172`，`CAT/fault/ban/TDR = 0` |
 | S0 Deep Idle 整机休眠唤醒（Phase 4 DC9 + `GFX0` PCI D3hot） | ✅ 稳定 | `ca6e41a` + `a72f23e` + `4175003`：配合 XNU 原生 Deep Idle（`IOPMSystemSleepType = 7`）+ `S0ixStandby.kext` + `SSDT-LID-FIX.aml`；**默认开启 Display 20.00 DC9（`debug.intelxefb_dc9=1`，可由 `intelxefb_dc9=0` 退回 S0i2.1）+ `GFX0` PCI D3hot（`debug.intelxe.suspend_d3hot=1`，门控 `No_Soft_Reset==1` 且可由 `intelxe_suspend_d3hot=0` 退回）**；`IntelXe` 休眠前执行 `XE2_GLOBAL_INVAL (0xb404)` 刷净 L2/L3/Flat-CCS、软复位 GT0 + Media GT1 GuC 并入 D3hot，唤醒切回 D0 重载 GT0/Media GuC + HuC/GSC + 1200 MHz；`IntelXeFB` + `IntelXeLink` 完整下电 Pipe A / 2-engine DSC 1.2 / C10 PHY / eDP `PPS0`（含 500 ms T12 保护）/ CDCLK / DBUF / `PW_A` / `PW_1` / `PICA` 进入 DC9（`PW_CTL2=0x0`、`DC_STATE_EN=0x8`、`PICA=0x0`），唤醒全套恢复并重写 Intel Source OUI `{0x00, 0xAA, 0x01}` 至 `DPCD 0x0300` 保证 OLED 亮度调节正常；**13.2 分钟（794 s）纯电池合盖实测（0 DarkWake）**：`SLP_S0 791.10 s (99.6%)`、`S0i2.1 790.88 s (99.6%)`、`CC7/C10 99%`、电量 `74% -> 74%`（未掉 1%），**纯睡眠功耗从早期 PC10-only 的 `~3.8–3.9 W` → PSR1+DC6 的 `~1.6–1.8 W` 降至 `~1.0 W`（`< 2%/小时`，累计降低近 3 W）**；开盖秒醒 modeset `221 ms`、`0 PHY errors / 0 timeouts / underrun none`、OLED 亮度 0 错误、零下半屏闪花、零 `CAT/fault/ban/TDR`；GPU/Display 侧 14 组 LNL PMC 位全部变 `1` |
 | CPU 混合核电源管理 & 直通提交优化 | ✅ 稳定 | `d2f86de`：`HybridPM.kext`（`0xBD` Lunar Lake P+LP-E 核支持）修复 `MacBookPro16,2` SMBIOS 下 XCPM 写 `MSR 0x774 bit 42 (Package_Control)` 导致 `setRatio()` 100% 跳过的缺陷，改为每核自主 HWP（P 核 `4/52/0/64`、E 核 `4/35/0/64`）并支持 sysctl 实时 `rendezvous`；针对 12 W 无风扇机身实测 LNL 默认 `epp=64`（`hpmepp=` 可覆盖），相比 `epp=0` 在更低整包功耗（`10.1` vs `10.6 W`）下 P 核突发 `+470 MHz`（`2.48 -> 2.96 GHz`）、E 核 `+480 MHz`；`IntelXe.kext` 在核显侧默认启用 `tlb_inring=2`（`intelxe_tlb_inring=` 可覆盖），99%+ 提交走硬件 ring `MI_SEMAPHORE_WAIT` 保持直通；严守原厂无风扇 `12 W PL1 / 25 W PL2` BIOS 墙不干预，配合 `idlehalt=0` |
-| Type-C 外接显示（Display 20.00 Pipe B + C20 PHY + 双屏 120Hz + 双屏休眠） | ✅ 稳定（冷/热启、热插拔、双屏 DC9 休眠秒醒全通） | `1be858e` + `b890392` + `827ec92` + `20930b0`（`origin/lnl-130v-typec-display`）：通用 Type-C DP Alt Mode（Pin D 2-lane + USB 3.1 / Pin C,E 4-lane）+ C20 PHY MsgBus PLL/VDR + PICA HPD 中断 + `PW_2/PW_B` 电源域；实机验证 `G72 Max` `2560×1440 @ 60/120 Hz` 与 `Lenovo S24e-20` `1920×1080 @ 75 Hz`（自动剥离 CTA-861 HDMI-TV EDID 并保留 75Hz DTD，原生苹果 Retina 图标网格 `hqChiclets=1`）；**热重启带坞黑屏已根治**（`b890392`：启动释放 UEFI GOP 残留 `TC_PHY_OWNERSHIP` + `GEN3_IRQ_RESET` 风格双清 `PICAINTERRUPT_IIR`/`SDEIIR`）；**双屏 S0 Deep Idle + DC9 休眠唤醒已实测通过**（`20930b0`：休眠前 `4 ms` 断 Pipe B + 释放 TC PHY 不误开 DC6，`69 ms` 进 DC9 `PW_CTL2=0x0 / DC_STATE_EN=0x8 / PICA=0x0`；36s 实测 `GT0 RC6 35.88s (99.2%)`、`Media MC6 35.89s (99.2%)`、`GFX0 PMCSR 0x0008->0x000b(D3hot)->0x0008`；唤醒后内屏 OLED `161 ms` + 外接 `S24e-20` `153 ms` 自动恢复 `74.98 Hz` 与全部 117 HiDPI 模式，DarkWake 静默、`0 PHY errors / 0 underrun / 0 CAT/fault/ban/TDR`）；Pipe B 硬件 VBLANK 中断 + 独立 GGTT 零拷贝翻页 + 原生 256×256 ARGB 硬件光标 + 多屏 `surfvram_wsfull`/`NVMTL` 128 槽写追踪修复（Phase 4 达 **40,000/40,000 = 100%**） |
+| Type-C 外接显示（Display 20.00 Pipe B + C20 PHY + 双屏高刷 HiDPI + 双屏休眠） | ✅ 稳定（冷/热启、热插拔、双屏 DC9 休眠秒醒全通） | `1be858e` + `b890392` + `827ec92` + `20930b0` + `bafb99f`（`origin/lnl-130v-typec-display`）：通用 Type-C DP Alt Mode（Pin D 2-lane + USB 3.1 / Pin C,E 4-lane）+ C20 PHY MsgBus PLL/VDR + PICA HPD 中断 + `PW_2/PW_B` 电源域；**`bafb99f` 将 Pipe B 可编程 timing 槽位 `kMaxBProg` 从 128 提至 512（对齐 Pipe A）**，根治多刷新率高刷屏（如 `G72 Max` `60/120/144/165/180/200 Hz` 共 202 timing）截断导致丢失 `imgWidth/Height` 克隆模式与 HiDPI 原生图标失效的问题；实机验证 `G72 Max` `2560×1440 @ 60–200 Hz`（5 格原生苹果 Retina 缩放方块）与 `Lenovo S24e-20` `1920×1080 @ 75 Hz`（自动剥离 CTA-861 HDMI-TV EDID 并保留 75Hz DTD，4 格原生 Retina 方块 `hqChiclets=1`）；**热重启带坞黑屏已根治**（`b890392`：启动释放 UEFI GOP 残留 `TC_PHY_OWNERSHIP` + `GEN3_IRQ_RESET` 风格双清 `PICAINTERRUPT_IIR`/`SDEIIR`）；**双屏 S0 Deep Idle + DC9 休眠唤醒已实测通过**（`20930b0`：休眠前 `4 ms` 断 Pipe B + 释放 TC PHY 不误开 DC6，`69 ms` 进 DC9 `PW_CTL2=0x0 / DC_STATE_EN=0x8 / PICA=0x0`；36s 实测 `GT0 RC6 35.88s (99.2%)`、`Media MC6 35.89s (99.2%)`、`GFX0 PMCSR 0x0008->0x000b(D3hot)->0x0008`；唤醒后内屏 OLED `161 ms` + 外接 `S24e-20` `153 ms` 自动恢复，DarkWake 静默、`0 PHY errors / 0 underrun / 0 CAT/fault/ban/TDR`）；Pipe B 硬件 VBLANK 中断 + 独立 GGTT 零拷贝翻页 + 原生 256×256 ARGB 硬件光标 + 多屏 `surfvram_wsfull`/`NVMTL` 128 槽写追踪修复（Phase 4 达 **40,000/40,000 = 100%**） |
+| 内屏 4 向旋转 & 原生 `AppleBacklightDisplay` / `dsyp` 背光 | ✅ 稳定 | `d28bed6`（`origin/lnl-130v-rotate-backlight`，基于 `bafb99f`）：支持 0°/90°/180°/270° 内屏旋转（Metal 合成、`kSlots=12×32MB` GGTT 窗口、竖屏精确 `rowBytes`、`kDisplayModeValidForHiResFlag` 保持竖屏 HiDPI 有效、`IOFBProbeOptions kIOFBSetTransform` 使 `SLSSetDisplayRotation` 返回 0，可由 `-intelxefb_norotate` 关闭）；预启动注册 `backlight` handler + `getAppleSense() kPanelTFTConnect` 原生挂接 `AppleBacklightDisplay`（`IOProbeScore=3000`），满足 WindowServer 沙盒探针；真线性 `linear-brightness` 双向无副作用映射修复系统设置亮度条同步与 ALS 曲线锚点；暴露原生 `dsyp` 电源状态（0=关/1=半暗/2=亮），唤醒精准恢复 16-bit 原亮度（消除半暗唤醒被钳死在 `255/1024 = 33 nits` 的问题） |
+| 通用 macOS 一键 HiDPI 工具（跨显卡 / 台式机多屏） | ✅ 独立开源 | `1139ecb`（`https://github.com/yuanshuai2017/universal-macos-hidpi`）：独立开源 `universal-hidpi.sh`，支持 WhateverGreen（Intel 核显 / AMD 独显）、IntelXeFB 与白苹果；支持无内屏台式机与多屏按编号单选/多选（`--head 0` / `--head 0,2` 及交互菜单）、自动对齐 `MonitorPanel` 分桶解锁原生苹果 Retina 缩放方块、CTA-861 EDID 修复（含 `--no-edid-patch`）、防 `E2BIG` 临时缓存与自动备份还原 |
 | GitHub Actions CI | ✅ 全绿 | 锁定 `linux-firmware 20261019`、自动拉取 LNL GuC/HuC/GSC、跑全套 9 组宿主机单测与 `devices.py`、自动打包 `EFI-Kexts.zip` + `macOS-Runtime.zip`（含一键 `safari-ssv/` 安装包）+ `SHA256SUMS.txt` |
 
 ### 已知问题与限制
@@ -37,13 +41,15 @@
    - 已修复 `NVMTLDevice.m` 写死 `/Library/GPUBundles` 路径的问题并在 SSV bundle 中打包 `@loader_path` 解码库；其他机器仅需 `sudo ./safari-ssv/install-safari-ssv.sh --apply` + 重启即可启用（macOS OTA 系统更新后需重跑一次）。
 3. **命令行 `ffmpeg` / VideoProc 首次 VideoToolbox 探测**：
    - 因 macOS 15/26 限制第三方 `/Library/Video/Plug-Ins` 签名，编解码器在 `NVMTLDriver` 加载时动态注册；纯 CLI 进程首帧需预加载 `libmtl_preload.dylib` 提前触发 `MTLCreateSystemDefaultDevice()`（GUI 应用如 OBS/Edge/QuickTime/IINA 无此问题）。
-4. **外接显示器（Type-C DP / HDMI，✅ 主体、热插拔、带坞冷/热启与双屏 DC9 休眠唤醒已全部实机通过）**：
-   - 已在 `origin/lnl-130v-typec-display`（`20930b0`）完整实现并实机验证 `G72 Max` `2560×1440 @ 60/120 Hz` 与 `S24e-20` `1920×1080 @ 75 Hz` 原生 Retina HiDPI、零拷贝翻页、Pipe B 硬件光标、带坞冷/热启、热插拔以及带坞 S0 Deep Idle + DC9 + `GFX0` PCI D3hot 完整休眠秒醒。
+4. **外接显示器（Type-C DP / HDMI，✅ 主体、热插拔、带坞冷/热启、高刷 5 格 Retina HiDPI 与双屏 DC9 休眠唤醒已全部实机通过）**：
+   - 已在 `origin/lnl-130v-typec-display`（`bafb99f`）完整实现并实机验证 `G72 Max` `2560×1440 @ 60–200 Hz`（`kMaxBProg=512`，5 格原生 Retina 图标）与 `S24e-20` `1920×1080 @ 75 Hz`（4 格原生 Retina 图标）、零拷贝翻页、Pipe B 硬件光标、带坞冷/热启、热插拔以及带坞 S0 Deep Idle + DC9 + `GFX0` PCI D3hot 完整休眠秒醒。
 5. **共享 IOSurface Tile4 + Flat-CCS 压缩（✅ 已完成）**：默认开启（`debug.intelxe.surfvram_ccs=1`，支持运行期 `=0` 或 `-intelxe_nosurfvramccs` 关闭）；复用上游 0.1.7 Mesa ANV 原生 `I915_FORMAT_MOD_4_TILED_LNL_CCS` 能力，无需重编 Mesa。
+6. **方向传感器自动旋转（🚧 进行中）**：`IntelXeFB` 内屏 4 向旋转（`d28bed6`，命令行 `SLSSetDisplayRotation`）已就绪；传感器侧自动联动仍在开发中。
 
 ### 下一步计划
-1. 待上游合并 `pr/lunar-lake` 后，按需基于最新上游重新 rebase 整理 `lnl-130v-typec-display` 并同步总仓基线。
-2. 可选补充测试：睡前拔坞 / 睡后插坞、以及回家连接 `G72 Max` `2560×1440 @ 120 Hz` 下的双屏休眠长测。
+1. 待上游将 `0.1.8` 之后的集成分支合入 `upstream/main` 后，在 228V / Arc 130V 上验收作者清单（异步 GSC 加载含/不含 `lnl_gsc_1.bin`、延迟 `boPut` 与 pool reaper、`sys_flat_ccs=2`、`Wa_18037818876`/DSC 阈值、`debug.intelxe.gpgpu_preempt=0` vs `3`）。
+2. 验收通过后，基于最新 `upstream/main` 依次 rebase 并提交两个干净的后续 PR：① `lnl-130v-typec-display`（Type-C 外接 + 热插拔 + 双屏 S0ix + `kMaxBProg=512` + HiDPI）；② `lnl-130v-rotate-backlight`（4 向内屏旋转 + 原生 `AppleBacklightDisplay` / `dsyp` 背光）。
+3. 补齐方向传感器联动自动旋转，以及可选补充测试（睡前拔坞 / 睡后插坞、`G72 Max` 高刷双屏休眠长测）。
 
 ---
 
@@ -60,7 +66,7 @@
 ### B. 需放入总仓 `kexts-and-tools/` 的系统卷 / 用户态图形套件
 | 源产物完整绝对路径 | 总仓目标路径 | 实机安装位置与说明 |
 | --- | --- | --- |
-| `/Users/yuanshuai/Desktop/intel-arc130v/out/IntelXeFB.kext` | `kexts-and-tools/IntelXeFB.kext` | 装至 `/Library/Extensions/IntelXeFB.kext` + 重建 AuxKC（OLED 2.8K 120Hz、背光 + Type-C Pipe B 120Hz 零拷贝翻页与硬件光标） |
+| `/Users/yuanshuai/Desktop/intel-arc130v/out/IntelXeFB.kext` | `kexts-and-tools/IntelXeFB.kext` | 装至 `/Library/Extensions/IntelXeFB.kext` + 重建 AuxKC（OLED 2.8K 120Hz、4 向旋转、原生 `AppleBacklightDisplay`/`dsyp` 背光 + Type-C Pipe B `kMaxBProg=512` 高刷零拷贝翻页、双屏硬件光标与双屏 DC9 休眠） |
 | `/Users/yuanshuai/Desktop/intel-arc130v/out/NMXAccel.kext` | `kexts-and-tools/NMXAccel.kext` | 装至 `/Library/Extensions/NMXAccel.kext`（IOAccelerator 桥接驱动，含多头 scanout 翻页与 `surfvram` 互斥保护） |
 | `/Library/Extensions/NMXAGDC.kext` | `kexts-and-tools/NMXAGDC.kext` | 装至 `/Library/Extensions/NMXAGDC.kext`（AGDC 桥接驱动，来自 `install_lnl_ui.sh` 套件） |
 | `/Users/yuanshuai/Desktop/intel-arc130v/out/NVMTLDriver` | `kexts-and-tools/NVMTLDriverLib.bundle/Contents/MacOS/NVMTLDriver` | 装至 `/Library/GPUBundles/NVMTLDriverLib.bundle/Contents/MacOS/NVMTLDriver`（含 12 槽 scanout、`g_ws_surf` 128 槽写追踪修复、`3d5bd1f` 动画优化与 `dcb1d2a` 闪屏修复，启用 `/Library/GPUBundles/NVMTLDriver.use-library`） |
@@ -86,7 +92,7 @@
 | `/Users/yuanshuai/Desktop/intel-arc130v/scripts/install_lnl_ui.sh` | `scripts/arc130v/install_lnl_ui.sh` | 首次全量安装 LNL 图形/视频用户态套件 + AuxKC |
 | `/Users/yuanshuai/Desktop/intel-arc130v/scripts/uninstall_lnl_ui.sh` | `scripts/arc130v/uninstall_lnl_ui.sh` | 卸载 LNL 图形用户态套件 |
 | `/Users/yuanshuai/Desktop/intel-arc130v/scripts/one-key-hidpi.sh` | `scripts/arc130v/one-key-hidpi.sh` | IntelXeFB 通用一键多屏 HiDPI 脚本（与 `release/templates/hidpi.sh` 同步：自动适配 1080p/2K/4K/5K/16:10/21:9/3:2 解锁原生苹果 Retina 图标菜单、自动修复 HDMI-TV EDID、100% 兼容上游 `IntelXe Manager`） |
-| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/universal-hidpi.sh` | `scripts/arc130v/universal-hidpi.sh` | 跨平台通用一键 HiDPI 脚本（不依赖 `IntelXeFB`，支持 WhateverGreen Intel/AMD、白苹果及 `IntelXeFB`，带 `--max-backing` 与 `--no-edid-patch`） |
+| `/Users/yuanshuai/Desktop/intel-arc130v/scripts/universal-hidpi.sh` | `scripts/arc130v/universal-hidpi.sh` | 跨平台通用一键 HiDPI 脚本（独立仓 `yuanshuai2017/universal-macos-hidpi` @ `1139ecb`；支持 WhateverGreen Intel/AMD、白苹果及 `IntelXeFB`，支持台式机/多屏按编号单选或多选、`--max-backing` 与 `--no-edid-patch`） |
 | `/Users/yuanshuai/Desktop/intel-arc130v/scripts/hidpi_lnl.sh` | `scripts/arc130v/hidpi_lnl.sh` | （旧版）2880×1800 内屏专用 HiDPI 脚本（已被 `one-key-hidpi.sh` 统一替代） |
 | `/Users/yuanshuai/Desktop/intel-arc130v/scripts/hidpi_external.sh` | `scripts/arc130v/hidpi_external.sh` | （旧版）外接屏专用 HiDPI 脚本（已被 `one-key-hidpi.sh` 统一替代） |
 | `/Users/yuanshuai/Desktop/intel-arc130v/scripts/install_typec_fb.sh` | `scripts/arc130v/install_typec_fb.sh` | 一键备份并安装 Type-C 外接显示全套驱动（`IntelXeFB` + `NMXAccel` + `IntelXe` OC EFI + 12 槽 `NVMTLDriver` + 重建 AuxKC） |
@@ -179,7 +185,8 @@
 | `/Users/yuanshuai/Desktop/intel-arc130v/docs/handoffs/HANDOFF-lnl-perf-and-m4.md` | `docs/arc130v/HANDOFF-lnl-perf-and-m4.md` | 性能调优与 Flat-CCS（M4）实现记录 |
 
 ### 源码与补丁参考路径（按需查阅，不建议整仓拷贝进总仓）
-- 驱动开发子仓（PR 基线 `origin/lnl-130v` @ `d2f86de`；Type-C 外接显示新分支 `origin/lnl-130v-typec-display` @ `13b98c9`）：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver`
+- 驱动开发子仓（PR #17 基线 `origin/lnl-130v` @ `d2f86de`；Type-C 外接显示分支 `origin/lnl-130v-typec-display` @ `bafb99f`；4 向旋转与原生背光分支 `origin/lnl-130v-rotate-backlight` @ `d28bed6`）：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver`
+- 通用 HiDPI 独立仓（`origin/main` @ `1139ecb`）：`/Users/yuanshuai/Desktop/intel-arc130v/universal-macos-hidpi`
 - GitHub Actions CI 工作流：`/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver/.github/workflows/build-kext.yml`
 - 本地 EFI 干净备份快照：`/Users/yuanshuai/Desktop/intel-arc130v/backups/oc-snapshot-20261207-2025_pre_typec/EFI`（另在 `/Volumes/OC/EFI-backup-pre-typec-20261207-2025.zip` 留存）
 - 关键回滚备份目录：`/Users/yuanshuai/Desktop/intel-arc130v/backups`（含 `IntelXe.kext.bak.pre_typec`、`IntelXeFB.kext.bak.pre_typec`、`NMXAccel.kext.bak.pre_typec`、`NVMTLDriver.bak.pre_typec` 等）

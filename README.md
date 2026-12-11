@@ -18,8 +18,8 @@
 |---|---|
 | **整机机型** | H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`） |
 | **处理器 / 内存** | Intel Core Ultra 5 228V（Lunar Lake `0xBD`，4P+4LP-E）/ 32 GB LPDDR5X-8533 |
-| **系统与引导** | macOS 26.7.3 Tahoe（`Darwin 25.6.0`）· OpenCore `1.0.8` · SMBIOS `MacBookPro16,2` |
-| **驱动版本** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB`（`20930b0` + `rotate v8`）· `HybridPM` `0.1.10` · `AppleALC` `1.9.9` + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v4` · `LnlI2CTouch` `v5.1` · `S0ixStandby` `0.6.22` |
+| **系统与引导** | macOS 26.7.3 Tahoe（`Darwin 25.6.0`）· OpenCore `1.0.9`（RELEASE） · SMBIOS `MacBookPro16,2` |
+| **驱动版本** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB`（`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`）· `HybridPM` `0.1.10` · `AppleALC` `1.9.9` + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v4` · `LnlI2CTouch` `v5.1` · `S0ixStandby` `0.6.22` |
 
 ### 2. 硬件支持与已实现功能
 
@@ -28,7 +28,7 @@
 | **CPU 电源管理** | Core Ultra 5 228V | ✅ 大小核自主 HWP 调频、AC/电池自动切档（`epp=64/96`）、闲置 `NPU0` / `OSE0(ISH)` 置 `D3hot` 省电 |
 | **核显与编解码** | Intel Arc 130V（`8086:64a0`） | ✅ Metal 3 桌面加速（16 GB 统一显存 + Flat-CCS，MotionMark `1335` 分）、H.264/HEVC/AV1/VP9 全格式硬解（含 Safari 4K）+ HEVC 硬编 |
 | **内建 OLED 屏幕** | 14" `2880×1800 @ 120Hz` | ✅ `120/60 Hz` HiDPI、原生 `AppleBacklightDisplay` 线性背光与休眠亮度 100% 恢复（`dsyp`）、`0°/90°/180°/270°` 四向旋转（含竖屏 2× HiDPI）、DMC/DC6 省电（静屏 `4.0 W`） |
-| **Type-C 外接显示** | DP Alt Mode | ✅ `60/75/120 Hz` HiDPI 外接输出（支持 `2560×1440@120Hz` / `1920×1080@75Hz`）、带坞冷/热启、热插拔与双屏休眠唤醒 |
+| **Type-C 外接显示** | DP Alt Mode | ✅ `60–200 Hz` 原生 Retina 图标 HiDPI 外接输出（`kMaxBProg=512`，实测 `2560×1440@60–200Hz` 5 格 / `1920×1080@75Hz` 4 格）、带坞冷/热启、热插拔与双屏休眠唤醒 |
 | **睡眠唤醒** | Intel S0 Deep Idle | ✅ `S0i2.1 + DC9 + GFX0 D3hot`，纯睡眠 `~1.0 W`（`< 2%/h`）、合盖休眠、开盖 `221 ms` 秒醒、电源键短按一键睡眠 |
 | **传感器与触摸屏** | `BMI323` / `CM3218` / `GXTP7386` | ✅ 重力自动旋转 + 原生「自动调节亮度」；10 点触控 + 4096 级主动笔（iPad 单指惯性滚动 + 原生 2–5 指手势）；配菜单栏 `MegaBookSensors.app` |
 | **声卡与麦克风** | Intel LNL + Realtek ALC897 | ✅ 四扬声器 + 内置麦（Layout `26` 内置原厂 EQ + 开机/睡眠防爆音 EAPD 时序） |
@@ -63,7 +63,7 @@
 ### 5. 目录结构、独立源码仓与专题文档
 
 - **目录结构**：[`EFI/`](EFI/)（OpenCore 引导与内核 kext）· [`kexts-and-tools/`](kexts-and-tools/)（系统卷驱动/GPU 插件/HAL 包/工具）· [`scripts/`](scripts/)（安装与诊断脚本）· [`docs/`](docs/)（各模块详细文档与补丁）
-- **核显 & HybridPM**：[`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) — [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md)
+- **核显 & HybridPM**：[`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) · [`yuanshuai2017/universal-macos-hidpi`](https://github.com/yuanshuai2017/universal-macos-hidpi) — [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md)
 - **传感器、触摸屏与旋转**：[`yuanshuai2017/LnlI2CSensors-macOS`](https://github.com/yuanshuai2017/LnlI2CSensors-macOS) — [`docs/sensors/PROGRESS-sensors-and-rotation.md`](docs/sensors/PROGRESS-sensors-and-rotation.md)
 - **S0 睡眠唤醒**：[`docs/sleep/STATUS.md`](docs/sleep/STATUS.md) · [`docs/sleep/acpi/`](docs/sleep/acpi/)
 - **板载音频 (ALC897)**：[`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC) — [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)
@@ -86,8 +86,8 @@
 |---|---|
 | **Laptop** | H3C MegaBook 14 (`SU V2.0`, Insyde BIOS `V500R001B01D019`) |
 | **CPU / RAM** | Intel Core Ultra 5 228V (Lunar Lake `0xBD`, 4P+4LP-E) / 32 GB LPDDR5X-8533 |
-| **OS & Bootloader** | macOS 26.7.3 Tahoe (`Darwin 25.6.0`) · OpenCore `1.0.8` · SMBIOS `MacBookPro16,2` |
-| **Core Drivers** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB` (`20930b0` + `rotate v8`) · `HybridPM` `0.1.10` · `AppleALC` `1.9.9` + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v4` · `LnlI2CTouch` `v5.1` · `S0ixStandby` `0.6.22` |
+| **OS & Bootloader** | macOS 26.7.3 Tahoe (`Darwin 25.6.0`) · OpenCore `1.0.9` (RELEASE) · SMBIOS `MacBookPro16,2` |
+| **Core Drivers** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB` (`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`) · `HybridPM` `0.1.10` · `AppleALC` `1.9.9` + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v4` · `LnlI2CTouch` `v5.1` · `S0ixStandby` `0.6.22` |
 
 ### 2. Hardware & Implemented Features
 
@@ -96,7 +96,7 @@
 | **CPU Power** | Core Ultra 5 228V | ✅ Per-core HWP, AC/Battery auto-profile (`epp=64/96`), idle `NPU0` / `OSE0(ISH)` `D3hot` power-gating |
 | **iGPU & Media** | Intel Arc 130V (`8086:64a0`) | ✅ Metal 3 acceleration (16 GB unified VRAM + Flat-CCS, MotionMark `1335`), H.264/HEVC/AV1/VP9 hardware decode (incl. Safari 4K) + HEVC encode |
 | **Internal Display** | 14" `2880×1800 @ 120Hz` OLED | ✅ `120/60 Hz` HiDPI, native `AppleBacklightDisplay` linear brightness + full wake restore (`dsyp`), 4-way rotation (`0°/90°/180°/270°` + portrait 2× HiDPI), DMC/DC6 (`4.0 W` idle) |
-| **External Display** | Type-C DP Alt Mode | ✅ `60/75/120 Hz` Retina HiDPI (`2560×1440@120Hz` / `1920×1080@75Hz`), cold/warm dock boot, hot-plug, dual-display DC9 sleep/wake |
+| **External Display** | Type-C DP Alt Mode | ✅ `60–200 Hz` native Retina icon HiDPI (`kMaxBProg=512`, verified `2560×1440@60–200Hz` / `1920×1080@75Hz`), cold/warm dock boot, hot-plug, dual-display DC9 sleep/wake |
 | **Sleep & Wake** | Intel S0 Deep Idle | ✅ `S0i2.1 + DC9 + GFX0 D3hot`, `~1.0 W` sleep (`< 2%/h`), lid-close sleep, `221 ms` wake, single-press power-button sleep |
 | **Sensors & Touch** | `BMI323` / `CM3218` / `GXTP7386` | ✅ Auto-rotation + native macOS Auto-Brightness; 10-point touch + 4096-level stylus (iPad 1-finger scroll + 2–5 finger gestures); [`MegaBookSensors.app`](kexts-and-tools/tools/MegaBookSensors.app) |
 | **Audio** | Intel LNL + Realtek ALC897 | ✅ Quad speakers + internal mic (Layout `26` factory APO EQ + anti-pop EAPD boot/sleep/wake sequencing) |
@@ -124,5 +124,5 @@
 
 ### 5. Source Repos, Docs & Acknowledgements
 
-- **Upstream & Subprojects**: [`yusufklncc/intel-gpu-macos-driver`](https://github.com/yusufklncc/intel-gpu-macos-driver) (fork: [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)) · [`LnlI2CSensors-macOS`](https://github.com/yuanshuai2017/LnlI2CSensors-macOS) · [`VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) · [`AppleALC`](https://github.com/yuanshuai2017/AppleALC) · [`Eric-AirportItlwm`](https://github.com/Ersiter/Eric-AirportItlwm) · [Acidanthera](https://github.com/acidanthera) · `S0ixStandby` · `SimpleHDA`
+- **Upstream & Subprojects**: [`yusufklncc/intel-gpu-macos-driver`](https://github.com/yusufklncc/intel-gpu-macos-driver) (fork: [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)) · [`universal-macos-hidpi`](https://github.com/yuanshuai2017/universal-macos-hidpi) · [`LnlI2CSensors-macOS`](https://github.com/yuanshuai2017/LnlI2CSensors-macOS) · [`VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) · [`AppleALC`](https://github.com/yuanshuai2017/AppleALC) · [`Eric-AirportItlwm`](https://github.com/Ersiter/Eric-AirportItlwm) · [Acidanthera](https://github.com/acidanthera) · `S0ixStandby` · `SimpleHDA`
 - **Repository Layout**: [`EFI/`](EFI/) · [`kexts-and-tools/`](kexts-and-tools/) · [`scripts/`](scripts/) · [`docs/`](docs/)

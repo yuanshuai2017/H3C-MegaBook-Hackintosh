@@ -1,6 +1,6 @@
 # H3C MegaBook 14 — 屏幕旋转、传感器与原生集成进度同步
 
-**更新时间**：2026-12-09 16:36 (CST)
+**更新时间**：2026-12-09 16:48 (CST)
 **设备与系统**：H3C MegaBook 14（Core Ultra 5 228V Lunar Lake `0xBD`，Arc 130V `8086:64a0`，2880×1800 @ 120Hz OLED eDP `DisplayVendorID=0x148f / DisplayProductID=0x1428`），macOS 26.7.3 Tahoe (`Build 25G342`, `MacBookPro16,2`)
 
 ---
@@ -86,10 +86,9 @@
 - `config.plist.bak.pre_lnltouch`（及各时间戳备份）→ 回滚脚本：[rollback_lnltouch.sh](file:///Users/yuanshuai/Desktop/others/LnlI2CTouch/scripts/rollback_lnltouch.sh)
 - `DisplayProductID-1428.bak` → 回滚脚本：[rollback_hidpi_override.sh](file:///Users/yuanshuai/Desktop/others/IntelXeFB-rotate/scripts/rollback_hidpi_override.sh)
 
-### 独立开源仓库（已整理并完成首次提交）
-- 本地仓库路径：`/Users/yuanshuai/Desktop/others/LnlI2CSensors-macOS`（分支 `main`，commit `bd43676`，MIT License）
-- 包含：`LnlI2CSensors/`（I2C2 BMI323 + CM3218 + VirtualSMC ALS）、`LnlI2CTouch/`（I2C4 Goodix GXTP7386 + iPad 单指惯性滚动 + VoodooInput MT2）、`MegaBookSensorsApp/`（原生菜单栏 App + `rotate_display.c` + 图标）、`overrides/DisplayProductID-1428`、`test.sh`（66/66 宿主单测全过）与中英双语 `README.md`。
-- 远端已指向 `https://github.com/yuanshuai2017/LnlI2CSensors-macOS.git`（在 GitHub 新建空仓库后 `git push -u origin main` 即可推送）。
+### 独立开源仓库与 GitHub 同步
+- **传感器 + 触摸屏 + 菜单栏 App**：https://github.com/yuanshuai2017/LnlI2CSensors-macOS（本地 `/Users/yuanshuai/Desktop/others/LnlI2CSensors-macOS`，分支 `main`，commit `ecdf171`，MIT License；含 `LnlI2CSensors/`、`LnlI2CTouch/`、`MegaBookSensorsApp/`、`overrides/`、`test.sh` 66/66 宿主单测及跨机型移植指南）。
+- **显卡四向旋转 + 原生背光分支**：https://github.com/yuanshuai2017/intel-gpu-macos-driver/tree/lnl-130v-rotate-backlight（本地 `/Users/yuanshuai/Desktop/intel-arc130v/intel-gpu-macos-driver`，基于 `lnl-130v-typec-display @ 20930b0` 拉出独立分支 `lnl-130v-rotate-backlight`，commit `a5213cc`，2156/2156 单测通过，原 `lnl-130v-typec-display` 与 PR 分支零污染）。
 
 ---
 
