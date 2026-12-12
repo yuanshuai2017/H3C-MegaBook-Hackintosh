@@ -8,7 +8,7 @@
 
 ## 1. 当前状态与已完成功能
 
-- **整体状态**：✅ **原生 USB4 / 雷电 4 双口 40 Gbps PCIe 隧道 + 热插拔 + S0ix 睡眠/唤醒 + macOS「系统信息 → 雷雳/USB4」原生显示全部打通**（当前已部署版本 `LNLUSB4.kext v0.6.1`，其中 `v0.6.0` 已开机实机验证原生显示，最新 `v0.6.1` 显示细节打磨待下次重启顺便验收）
+- **整体状态**：✅ **原生 USB4 / 雷电 4 双口 40 Gbps PCIe 隧道 + 热插拔 + 冷启动/重启免拔插 + S0ix 睡眠/唤醒 + macOS「系统信息 → 雷雳/USB4」原生显示全部实机验收通过**（最新 `v0.6.4`，已部署至 EFI 并完成插盘重启全链路验证）
 - **硬件对象**：
   - Intel Lunar Lake-M 集成 Thunderbolt 4 / USB4 Native Host Interface（NHI）：`TDM0@D,2`（PCI `8086:a833`，Class `0c0340`，Host Router `8087:a000`，USB4 v2 `ver=0x20`，13 端口）
   - 两个全功能 Type-C 雷电 4 接口：
@@ -37,26 +37,31 @@
    - 接入 `PMinit()` / `joinPMtree()` / `registerPowerDriver()` / `setPowerState()`：休眠前有序拆除 PCIe 隧道、停用 Control Ring 0 并释放 `ForcePower`；唤醒后自动重新执行 `_PS0` / `_OSC` / `ForcePower` / `LTR` / Ring 重建与外设重枚举。
    - 实机排查确认休眠偶发 panic 为既有 `VoodooUSBPTP`（`hookedDidTerminate`）问题，与 `LNLUSB4` 无关。
 
-4. **Stage 6：原生 macOS「系统信息 → 雷雳/USB4」显示（`v0.6.0` → `v0.6.1`）**
+4. **Stage 6：原生 macOS「系统信息 → 雷雳/USB4」显示与冷启动/重启免拔插（`v0.6.0` → `v0.6.4`）**
    - 逆向分析 macOS 26 `SPThunderboltReporter` 并确认本机未加载 `IOThunderboltFamily`（零类名冲突），在不触发任何系统雷电驱动加载的前提下（仅 `IOThunderboltController` 与 `Depth=0` 的 `IOThunderboltSwitchUSB4` 调用 `registerService()`，其余子节点仅挂载于 `gIOServicePlane`），发布原生 IORegistry 节点树：
      - `IOThunderboltController`（`Generation`、`Domain UUID`）
      - `IOThunderboltLocalNode`（提供 `Domain UUID`）
      - `IOThunderboltSwitchUSB4 : IOThunderboltSwitchOS : IOThunderboltSwitch`（`Thunderbolt Version = 0x20`，显示为原生 **雷雳/USB4 总线** 与 **USB4** 模式，读取硬件 `ROUTER_CS_7..8` 64-bit `UID`）
      - `IOThunderboltPort`（按插孔实时反映连接状态与协商速率 `40 Gb/s`，热插拔动态增删下游设备节点）
-   - **`v0.6.0` 已实机验证**：`system_profiler SPThunderboltDataType` 与「系统报告 → 雷雳/USB4」原生显示主控与 `ASM2464PD USB4 NVMe Enclosure`（`Mode: USB4`，`40 Gb/s`），且 `IntelXe` 核显完全不受影响；
-   - **`v0.6.1`（已编译并部署至 EFI，待重启验收）**：修正 `ROUTER_CS_7/8` 64 位 UID 高低字顺序（去掉总线名多余的 `6`）、补齐 `Domain UUID` 显示位置、合并双通道重复端口条目、优化 `Link Status` 为 `0x101` 且空口显示 `最高 40 Gb/s`。
+   - **冷启动 / 重启免拔插全链路修复（`v0.6.3` → `v0.6.4`，已实机验收通过）**：
+     - 实现 USB4 §6.9 下行端口复位 `usb4PortReset()`（操作 USB4 Port Cap `0x06` 的 `PORT_CS_19.DPR` 与 `PORT_CS_19.PC`，并清除 `LANE_ADP_CS_1.LD`）：在休眠/关机拆除隧道时主动通知下游路由器断开，开机 `1.5 s` 轮询检测到 `CLd` 锁死端口时执行一次性 `DPR` 脉冲唤醒；
+     - 同步解锁 Lane 0/1、修复控制通道 `kUSB4PkgError` 路由匹配，并支持无缝接管 BIOS 预启动已挂载的 PCIe 隧道（避免弹窗「磁盘未正确推出」）；
+     - **实机插盘重启验证（`v0.6.4`）**：开机不拔插，Port 2（`P03`）自动经 `Stage4_BootDPR_P03` 唤醒 → 枚举下游路由器（`VID=0x174c DID=0x2463 UID=0x174C3A0E6BC007C0`）→ 建立 40 Gbps 双通道绑定 PCIe 隧道（`bonded=1 cred=32/32`）→ `IONVMeController`（`x4 8.0 GT/s`）与 `SPThunderboltDataType` 原生显示（`ASM2464PD USB4 NVMe Enclosure`、`Mode: USB4`、`Up to 40 Gb/s`）全部一次到位，且 `IntelXe` 核显完全不受影响。
 
-### ⚠️ 已知问题 / 后续规划
+### ⚠️ 已知现象 / 后续可选扩展
 
-- **`v0.6.1` 待重启验收**：目前系统正在运行已验证的 `v0.6.0`，`v0.6.1` 已部署到 EFI，下次重启后跑一次 `system_profiler SPThunderboltDataType` 确认显示微调生效即可；
-- **当前已实现协议**：原生 USB4 链路管理 + 40 Gbps 双通道绑定 + 双向 PCIe 隧道 + 热插拔 + 睡眠唤醒 + 系统信息原生展示；
-- **未实现（按需后续扩展）**：USB4 内部 DisplayPort 隧道（注：本机 Type-C DP Alt Mode 走独立物理通道不受影响）、USB4 XDomain（雷电网络/点对点）及多级菊花链（`Depth >= 2`）。
+- **菜单栏 `ExpressCard` 图标（正常现象）**：因外置 NVMe 走原生热插拔 PCIe 根端口（`TRP0/TRP1`），macOS `SystemUIServer` 会自动显示原生 `ExpressCard.menu` 安全弹出图标；不需要时按住 `⌘` 拖出菜单栏即可隐藏；
+- **日常功能均已就绪**：原生 USB4 链路管理 + 40 Gbps 双通道绑定 + 双向 PCIe 隧道 + 双口热插拔/换口 + 冷启动/重启免拔插 + 睡眠唤醒 + 系统信息原生展示；
+- **后续按需可扩展项（非阻塞）**：
+  - **功耗/轮询精简**：当前运行正常后仍每 2 s 轮询一次 Lane 状态（开销极低），后续可进一步改为纯 MSI 事件驱动 + 低频兜底；
+  - **协议扩展**：USB4 内部 DisplayPort 隧道（本机 Type-C DP Alt Mode 走独立物理通道不受影响）、USB4 XDomain（雷电网络）及多级菊花链（`Depth >= 2`）；
+  - **多设备兼容**：外接雷电扩展坞 / PCIe eGPU / USB4 Hub 时再补充多协议与多级拓扑测试。
 
 ---
 
 ## 2. 本次涉及的 EFI 改动概述
 
-- **新增驱动**：`/Volumes/OC/EFI/OC/Kexts/LNLUSB4.kext`（Bundle ID：`io.github.megabook.LNLUSB4`，版本 `0.6.1`，二进制 SHA-256 前 12 位：`e0c3e658822f`）。
+- **新增驱动**：`/Volumes/OC/EFI/OC/Kexts/LNLUSB4.kext`（Bundle ID：`io.github.megabook.LNLUSB4`，版本 `0.6.4`，二进制 SHA-256 前 12 位：`a0010a97e9d0`）。
 - **`EFI/OC/config.plist`**：
   - `Kernel -> Add`：新增并启用 `LNLUSB4.kext`（无外部第三方 kext 依赖，仅依赖系统 `IOACPIFamily`、`IOPCIFamily` 及 KPI）；
   - 其余 `ACPI`（含 `SSDT-XOSI.aml`）、`DeviceProperties`、`NVRAM -> boot-args` **均未改动**；
@@ -78,4 +83,4 @@
   - `/Users/yuanshuai/Desktop/thunderbolt/LNLUSB4_info.c`
   - `/Users/yuanshuai/Desktop/thunderbolt/Info.plist`
   - `/Users/yuanshuai/Desktop/thunderbolt/Makefile`
-- **编译产物**：`/Users/yuanshuai/Desktop/thunderbolt/build/LNLUSB4.kext`（与真机 `/Volumes/OC/EFI/OC/Kexts/LNLUSB4.kext` 一致，SHA-256 `e0c3e658822f`）
+- **编译产物**：`/Users/yuanshuai/Desktop/thunderbolt/build/LNLUSB4.kext`（与真机 `/Volumes/OC/EFI/OC/Kexts/LNLUSB4.kext` 一致，SHA-256 `a0010a97e9d0`）

@@ -23,11 +23,13 @@ struct USB4PortSlot {
     uint8_t      lane1Port;      // Host Router Lane 1 port (e.g., 2 or 4)
     uint8_t      lane0CapOff;    // Lane Adapter Cap (0x01) offset
     uint8_t      lane1CapOff;    // Lane Adapter Cap (0x01) offset
+    uint8_t      usb4CapOff;     // USB4 Port Cap (0x06) offset on Lane 0
     uint8_t      hostPciePort;   // Paired Host PCIE_DOWN port (e.g., 8 or 9)
     uint8_t      hostPcieCapOff; // Protocol Adapter Cap (0x04) offset
     uint8_t      receptacleId;   // 1-based USB-C / TB4 receptacle ID (1 or 2)
     uint8_t      lastLaneState;  // Last observed Lane 0 state
     bool         tunnelActive;   // True if PCIe tunnel currently established
+    bool         bootResetDone;  // One-shot cold-boot/reboot DPR recovery attempted
     uint32_t     lane0SupSpeed;  // Cached LANE_ADP_CS_0[19:16]
     uint32_t     lane0SupWidth;  // Cached LANE_ADP_CS_0[25:20]
     uint32_t     lane1SupSpeed;  // Cached LANE_ADP_CS_0[19:16]
@@ -101,6 +103,7 @@ private:
     uint32_t fEventCount;
     uint32_t fPollRxCount;
     uint8_t  fPendingProbePort;
+    char     fLastCfgDiag[96];
 
     // MMIO helpers (USB4HI / Intel NHI requires 32-bit aligned MMIO accesses)
     uint32_t readMMIO32(uint32_t offset) const;
@@ -138,13 +141,16 @@ private:
     void dumpCapList(uint64_t route, uint8_t space, uint8_t port, uint8_t firstCap,
                      char *outBuf, size_t outBufLen,
                      uint8_t *outLaneCapOff = nullptr,
-                     uint8_t *outAdapCapOff = nullptr);
+                     uint8_t *outAdapCapOff = nullptr,
+                     uint8_t *outUsb4CapOff = nullptr);
     bool configureHostRouter(uint32_t sw[7], uint8_t upstreamPort);
     bool enumerateHostRouter();
 
     // Stage 3 & 4: Downstream Unlock, Router Setup, Lane Bonding, and PCIe Tunnel
     USB4PortSlot *findSlotByLanePort(uint8_t port);
     bool unlockHostPort(uint8_t port);
+    bool usb4PortReset(USB4PortSlot *slot);
+    void usb4PortSetConfigured(USB4PortSlot *slot, bool configured);
     bool waitForRouterBit(uint64_t route, uint16_t regOff, uint32_t mask, uint32_t expected, uint32_t timeoutMs);
     uint8_t calcLaneCredits(uint64_t route, uint8_t lanePort, bool bonded);
     bool enableLaneBonding(USB4PortSlot *slot, uint64_t dsRoute,
@@ -156,12 +162,13 @@ private:
                     bool ingressFc, bool egressFc);
     bool deactivateHop(uint64_t route, uint8_t inPort, uint16_t inHop);
     void discoverTRPBridges();
+    bool findLiveTRPChildPciId(USB4PortSlot *slot, uint16_t *outVid, uint16_t *outDid, uint8_t *outRev);
     void shrinkEmptyTRPSubordinate(USB4PortSlot *excludeSlot);
     bool bringUpDownstreamPCIe(USB4PortSlot *slot);
     void tearDownDownstreamPCIe(USB4PortSlot *slot);
 
     // Stage 6: Native macOS System Information (SPThunderboltReporter) topology reporting
-    uint64_t readRouterUID(uint64_t route, uint16_t vid, uint16_t did);
+    uint64_t readRouterUID(uint64_t route, uint16_t vid, uint16_t did, bool allowCfgRead = true);
     void readLaneLinkCaps(uint64_t route, uint8_t port, uint8_t capOff,
                           uint32_t *supSpeed, uint32_t *supWidth,
                           uint32_t *curSpeed, uint32_t *curWidth);

@@ -117,7 +117,18 @@ static inline uint16_t nhiDescFlags(uint32_t meta)  { return static_cast<uint16_
 #define USB4_LANE_TARGET_W_SHIFT    4
 #define USB4_LANE_TARGET_W_MASK     (0x3U << 4)
 #define USB4_LANE_TARGET_W_DUAL     0x3U
+#define USB4_LANE_CS_1_LD           (1U << 14)  // Link Disable
 #define USB4_LANE_CS_1_LB           (1U << 15)  // Lane Bonding
+
+// USB4 Port Capability (Cap ID 0x06, e.g. offset 0x9c on Host Router Lane 0)
+#define USB4_PORT_CS_18             0x12
+#define USB4_PORT_CS_18_BE          (1U << 8)   // Bonding Enabled
+#define USB4_PORT_CS_18_TCM         (1U << 9)   // TBT3-Compatible Mode
+#define USB4_PORT_CS_18_CPS         (1U << 10)  // CLx Supported
+#define USB4_PORT_CS_19             0x13
+#define USB4_PORT_CS_19_DPR         (1U << 0)   // Downstream Port Reset (drives SBTX low, USB4 §6.9)
+#define USB4_PORT_CS_19_PC          (1U << 3)   // Port Configured
+#define USB4_PORT_CS_19_PID         (1U << 4)   // Prevent Illegal Disconnect
 
 // PCIe Protocol Adapter Capability (Cap ID 0x04)
 #define USB4_ADP_PCIE_CS_0          0x00

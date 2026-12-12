@@ -68,6 +68,7 @@ bool LNLUSB4::init(OSDictionary *dict) {
     fEventCount = 0;
     fPollRxCount = 0;
     fPendingProbePort = 0;
+    fLastCfgDiag[0] = '\0';
     return true;
 }
 
@@ -712,8 +713,10 @@ bool LNLUSB4::cfgRead(uint64_t route, uint8_t space, uint8_t port, uint16_t offs
     reqBe[2] = OSSwapHostToBigInt32(addrWord);
 
     if (!txControlPacket(kUSB4PkgRead, reqBe, 3)) {
+        snprintf(fLastCfgDiag, sizeof(fLastCfgDiag), "tx_fail");
         return false;
     }
+    snprintf(fLastCfgDiag, sizeof(fLastCfgDiag), "timeout");
 
     for (uint32_t elapsed = 0; elapsed < timeoutMs; elapsed++) {
         memoryBarrier();
@@ -737,6 +740,7 @@ bool LNLUSB4::cfgRead(uint64_t route, uint8_t space, uint8_t port, uint16_t offs
                 uint32_t wordsNoCrc = (len / 4) - 1;
 
                 if (calcCrc != pktCrc) {
+                    snprintf(fLastCfgDiag, sizeof(fLastCfgDiag), "crc pdf=%u len=%u", pdf, len);
                     LOG("cfgRead: CRC mismatch pdf=%u len=%u calc=0x%08x pkt=0x%08x",
                         pdf, len, calcCrc, pktCrc);
                 } else if (pdf == kUSB4PkgRead && wordsNoCrc == static_cast<uint32_t>(3 + dwordCount)) {
@@ -753,15 +757,30 @@ bool LNLUSB4::cfgRead(uint64_t route, uint8_t space, uint8_t port, uint16_t offs
                             outHostDwords[i] = OSSwapBigToHostInt32(beWords[3 + i]);
                         }
                         matched = true;
+                        snprintf(fLastCfgDiag, sizeof(fLastCfgDiag), "ok");
                     } else {
+                        snprintf(fLastCfgDiag, sizeof(fLastCfgDiag), "mismatch r=%08x:%08x a=%08x e=%08x",
+                                 rDw0, rDw1, rAddr, addrWord);
                         LOG("cfgRead: read resp mismatch rAddr=0x%08x exp=0x%08x", rAddr, addrWord);
                     }
                 } else if (pdf == kUSB4PkgError && wordsNoCrc >= 3) {
+                    uint32_t eDw0 = OSSwapBigToHostInt32(beWords[0]);
+                    uint32_t eDw1 = OSSwapBigToHostInt32(beWords[1]);
                     uint32_t errDw2 = OSSwapBigToHostInt32(beWords[2]);
-                    LOG("cfgRead: error packet route=0x%llx port=%u space=%u off=0x%x err=0x%08x",
-                        (unsigned long long)route, port, space, offset, errDw2);
-                    repostRxSlot(idx);
-                    return false;
+                    uint64_t eRoute = (static_cast<uint64_t>(eDw0 & 0x3fffffU) << 32) | eDw1;
+                    uint8_t errPort = static_cast<uint8_t>((errDw2 >> 8) & 0x3fU);
+                    bool forThisReq = (eRoute == route) ||
+                                      (route != 0 && eRoute == 0 &&
+                                       (errPort == static_cast<uint8_t>(route & 0x3fULL) || errPort == 0));
+                    if (forThisReq) {
+                        snprintf(fLastCfgDiag, sizeof(fLastCfgDiag), "err r=0x%llx dw2=0x%08x",
+                                 (unsigned long long)eRoute, errDw2);
+                        LOG("cfgRead: error packet route=0x%llx eRoute=0x%llx port=%u space=%u off=0x%x err=0x%08x",
+                            (unsigned long long)route, (unsigned long long)eRoute, port, space, offset, errDw2);
+                        repostRxSlot(idx);
+                        return false;
+                    }
+                    handleAsyncPacket(pdf, beWords, wordsNoCrc);
                 } else {
                     handleAsyncPacket(pdf, beWords, wordsNoCrc);
                 }
@@ -866,7 +885,8 @@ bool LNLUSB4::cfgWrite(uint64_t route, uint8_t space, uint8_t port, uint16_t off
 
 void LNLUSB4::dumpCapList(uint64_t route, uint8_t space, uint8_t port, uint8_t firstCap,
                           char *outBuf, size_t outBufLen,
-                          uint8_t *outLaneCapOff, uint8_t *outAdapCapOff) {
+                          uint8_t *outLaneCapOff, uint8_t *outAdapCapOff,
+                          uint8_t *outUsb4CapOff) {
     if (!outBuf || outBufLen == 0) {
         return;
     }
@@ -876,6 +896,9 @@ void LNLUSB4::dumpCapList(uint64_t route, uint8_t space, uint8_t port, uint8_t f
     }
     if (outAdapCapOff) {
         *outAdapCapOff = 0;
+    }
+    if (outUsb4CapOff) {
+        *outUsb4CapOff = 0;
     }
 
     uint8_t off = firstCap;
@@ -888,12 +911,15 @@ void LNLUSB4::dumpCapList(uint64_t route, uint8_t space, uint8_t port, uint8_t f
         uint8_t nextOff = static_cast<uint8_t>(capDw & 0xffU);
         uint8_t capId   = static_cast<uint8_t>((capDw >> 8) & 0xffU);
 
-        // TB_PORT_CAP_PHY (Lane Adapter Cap) = 0x01, TB_PORT_CAP_ADAP (Protocol Adapter Cap) = 0x04
+        // TB_PORT_CAP_PHY (Lane Adapter Cap) = 0x01, TB_PORT_CAP_ADAP = 0x04, TB_PORT_CAP_USB4 = 0x06
         if (outLaneCapOff && *outLaneCapOff == 0 && capId == 0x01) {
             *outLaneCapOff = off;
         }
         if (outAdapCapOff && *outAdapCapOff == 0 && capId == 0x04) {
             *outAdapCapOff = off;
+        }
+        if (outUsb4CapOff && *outUsb4CapOff == 0 && capId == 0x06) {
+            *outUsb4CapOff = off;
         }
 
         int n = snprintf(outBuf + pos, outBufLen - pos, "%s0x%02x@0x%02x",
@@ -1099,6 +1125,47 @@ void LNLUSB4::discoverTRPBridges() {
     setProperty("Stage4_TRP_Found", trpInfo);
 }
 
+bool LNLUSB4::findLiveTRPChildPciId(USB4PortSlot *slot, uint16_t *outVid, uint16_t *outDid, uint8_t *outRev) {
+    if (outVid) *outVid = 0;
+    if (outDid) *outDid = 0;
+    if (outRev) *outRev = 0;
+    if (!slot || !slot->trpBridge) {
+        return false;
+    }
+    bool found = false;
+    OSIterator *it1 = slot->trpBridge->getChildIterator(gIOServicePlane);
+    if (it1) {
+        OSObject *c1 = nullptr;
+        while ((c1 = it1->getNextObject()) != nullptr && !found) {
+            IORegistryEntry *br = OSDynamicCast(IORegistryEntry, c1);
+            if (!br) {
+                continue;
+            }
+            OSIterator *it2 = br->getChildIterator(gIOServicePlane);
+            if (it2) {
+                OSObject *c2 = nullptr;
+                while ((c2 = it2->getNextObject()) != nullptr && !found) {
+                    IOPCIDevice *childPci = OSDynamicCast(IOPCIDevice, c2);
+                    if (childPci) {
+                        uint16_t vid = childPci->configRead16(kIOPCIConfigVendorID);
+                        uint16_t did = childPci->configRead16(kIOPCIConfigDeviceID);
+                        uint8_t  rev = childPci->configRead8(kIOPCIConfigRevisionID);
+                        if (vid != 0 && vid != 0xffffU) {
+                            if (outVid) *outVid = vid;
+                            if (outDid) *outDid = did;
+                            if (outRev) *outRev = rev;
+                            found = true;
+                        }
+                    }
+                }
+                it2->release();
+            }
+        }
+        it1->release();
+    }
+    return found;
+}
+
 void LNLUSB4::shrinkEmptyTRPSubordinate(USB4PortSlot *excludeSlot) {
     // Work around IOPCIFamily leaving stale hardware Subordinate Bus numbers on an unplugged TRP
     // while freeing those bus numbers in software (which otherwise causes bus collisions when
@@ -1152,6 +1219,60 @@ void LNLUSB4::shrinkEmptyTRPSubordinate(USB4PortSlot *excludeSlot) {
     }
 }
 
+void LNLUSB4::usb4PortSetConfigured(USB4PortSlot *slot, bool configured) {
+    if (!slot || slot->lane0Port == 0 || slot->usb4CapOff == 0) {
+        return;
+    }
+    uint32_t cs19 = 0;
+    if (!cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_19, 1, &cs19, 150)) {
+        return;
+    }
+    if (configured) {
+        cs19 |= USB4_PORT_CS_19_PC;
+    } else {
+        cs19 &= ~USB4_PORT_CS_19_PC;
+    }
+    (void)cfgWrite(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_19, 1, &cs19, 150);
+}
+
+bool LNLUSB4::usb4PortReset(USB4PortSlot *slot) {
+    // USB4 Spec §6.9 / Linux usb4_port_reset(): assert PORT_CS_19.DPR for >=10ms to drive SBTX low
+    // so any wedged downstream USB4 router (e.g. ASM2464PD across reboot/cold-boot) cleanly resets
+    // and re-runs sideband initialization + link training.
+    if (!slot || slot->lane0Port == 0 || slot->usb4CapOff == 0) {
+        return false;
+    }
+    uint32_t cs19 = 0;
+    if (!cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_19, 1, &cs19, 150)) {
+        return false;
+    }
+    cs19 &= ~USB4_PORT_CS_19_PC;
+    cs19 |= USB4_PORT_CS_19_DPR;
+    if (!cfgWrite(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_19, 1, &cs19, 150)) {
+        return false;
+    }
+
+    IOSleep(20);
+
+    if (!cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_19, 1, &cs19, 150)) {
+        return false;
+    }
+    cs19 &= ~USB4_PORT_CS_19_DPR;
+    bool ok = cfgWrite(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_19, 1, &cs19, 150);
+
+    // Ensure Lane Disable (LD) is clear so the lane can train out of CLd
+    if (slot->lane0CapOff != 0) {
+        uint32_t lc1 = 0;
+        if (cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->lane0CapOff + USB4_LANE_ADP_CS_1, 1, &lc1, 120)) {
+            if (lc1 & USB4_LANE_CS_1_LD) {
+                lc1 &= ~USB4_LANE_CS_1_LD;
+                (void)cfgWrite(0, kUSB4SpacePort, slot->lane0Port, slot->lane0CapOff + USB4_LANE_ADP_CS_1, 1, &lc1, 120);
+            }
+        }
+    }
+    return ok;
+}
+
 void LNLUSB4::tearDownDownstreamPCIe(USB4PortSlot *slot) {
     if (!slot || !slot->tunnelActive) {
         return;
@@ -1165,6 +1286,7 @@ void LNLUSB4::tearDownDownstreamPCIe(USB4PortSlot *slot) {
     if (slot->lane0Port) {
         (void)deactivateHop(0, slot->lane0Port, USB4_PCI_HOPID);
     }
+    usb4PortSetConfigured(slot, false);
     slot->tunnelActive = false;
     removeDownstreamTbNode(slot);
 
@@ -1185,13 +1307,15 @@ static void detachAndReleaseTbNode(IOService *node, IOService *parent) {
     node->release();
 }
 
-uint64_t LNLUSB4::readRouterUID(uint64_t route, uint16_t vid, uint16_t did) {
-    uint32_t dw[2] = {0, 0};
-    if (cfgRead(route, kUSB4SpaceSwitch, 0, USB4_ROUTER_CS_7, 2, dw, 150)) {
-        // USB4 ROUTER_CS_7 = UID High (contains Vendor OUI), ROUTER_CS_8 = UID Low
-        uint64_t uid = (static_cast<uint64_t>(dw[0]) << 32) | dw[1];
-        if (uid != 0 && uid != 0xffffffffffffffffULL) {
-            return uid;
+uint64_t LNLUSB4::readRouterUID(uint64_t route, uint16_t vid, uint16_t did, bool allowCfgRead) {
+    if (allowCfgRead) {
+        uint32_t dw[2] = {0, 0};
+        if (cfgRead(route, kUSB4SpaceSwitch, 0, USB4_ROUTER_CS_7, 2, dw, 150)) {
+            // USB4 ROUTER_CS_7 = UID High (contains Vendor OUI), ROUTER_CS_8 = UID Low
+            uint64_t uid = (static_cast<uint64_t>(dw[0]) << 32) | dw[1];
+            if (uid != 0 && uid != 0xffffffffffffffffULL) {
+                return uid;
+            }
         }
     }
     if (route == 0 && fPCIDevice) {
@@ -1382,7 +1506,7 @@ void LNLUSB4::publishDownstreamTbNode(USB4PortSlot *slot, uint64_t dsRoute,
     }
     const char *vName = tbLookupVendorName(dsVid);
     const char *mName = tbLookupModelName(dsVid, dsDid);
-    uint64_t dsUid = readRouterUID(dsRoute, dsVid, dsDid);
+    uint64_t dsUid = readRouterUID(dsRoute, dsVid, dsDid, dsLane0Cap != 0);
     uint32_t dsReportVer = (dsVer >= 0x10U) ? 0x20U : 0x03U;
 
     dsSw->setName("IOThunderboltSwitchUSB4");
@@ -1466,12 +1590,26 @@ bool LNLUSB4::bringUpDownstreamPCIe(USB4PortSlot *slot) {
     char pcieKey[40];
     snprintf(pcieKey, sizeof(pcieKey), "Stage4_PCIe_P%02u", slot->lane0Port);
 
-    // Step 3.1: Unlock Host Router downstream Lane 0 port (CRITICAL! Clears ADP_CS_4_LCK!)
+    // Step 3.1: Unlock Host Router downstream Lane 0 (and Lane 1 if present) (Clears ADP_CS_4_LCK!)
     if (!unlockHostPort(slot->lane0Port)) {
         setProperty(pcieKey, "fail_unlock_host_port");
         return false;
     }
+    if (slot->lane1Port != 0) {
+        (void)unlockHostPort(slot->lane1Port);
+    }
     IOSleep(20);
+
+    uint32_t adpCs4L0 = 0;
+    uint32_t preHostPcieCs0 = 0;
+    (void)cfgRead(0, kUSB4SpacePort, slot->lane0Port, USB4_ADP_CS_4, 1, &adpCs4L0, 120);
+    if (slot->hostPciePort != 0 && slot->hostPcieCapOff != 0) {
+        (void)cfgRead(0, kUSB4SpacePort, slot->hostPciePort,
+                      slot->hostPcieCapOff + USB4_ADP_PCIE_CS_0, 1, &preHostPcieCs0, 120);
+    }
+    uint16_t livePciVid = 0, livePciDid = 0;
+    uint8_t  livePciRev = 0;
+    bool hasLivePci = findLiveTRPChildPciId(slot, &livePciVid, &livePciDid, &livePciRev);
 
     // Step 3.2: Discover downstream router upstream port & Switch Header (with retries)
     uint32_t dw0 = 0;
@@ -1485,6 +1623,28 @@ bool LNLUSB4::bringUpDownstreamPCIe(USB4PortSlot *slot) {
         IOSleep(100);
     }
     if (!gotDs) {
+        char diagKey[40], diagVal[192];
+        snprintf(diagKey, sizeof(diagKey), "Stage4_DS_Diag_P%02u", slot->lane0Port);
+        snprintf(diagVal, sizeof(diagVal), "rx=[%s] l0cs4=0x%08x hostPcie=0x%08x livePci=%u(%04x:%04x)",
+                 fLastCfgDiag, adpCs4L0, preHostPcieCs0,
+                 hasLivePci ? 1 : 0, livePciVid, livePciDid);
+        setProperty(diagKey, diagVal);
+
+        // If BIOS pre-boot already brought up a working 40G USB4 PCIe tunnel on this port's TRP
+        // (e.g. NVMe already mounted at full speed) but the downstream control channel is muted,
+        // adopt the active tunnel cleanly so System Information reports it and unplug/sleep teardown works!
+        if (hasLivePci) {
+            slot->tunnelActive = true;
+            publishDownstreamTbNode(slot, dsRoute, livePciVid, livePciDid, livePciRev,
+                                    0x20U, 1, 0, 0, 0);
+            char adoptBuf[160];
+            snprintf(adoptBuf, sizeof(adoptBuf),
+                     "ACTIVE_PREBOOT_ADOPT hostP%u<->laneP%u pci=%04x:%04x hostCs0=0x%08x",
+                     slot->hostPciePort, slot->lane0Port, livePciVid, livePciDid, preHostPcieCs0);
+            setProperty(pcieKey, adoptBuf);
+            LOG("STAGE 4 PCIE TUNNEL (PREBOOT ADOPTED): %s", adoptBuf);
+            return true;
+        }
         setProperty(pcieKey, "fail_ds_no_reply");
         return false;
     }
@@ -1642,6 +1802,44 @@ bool LNLUSB4::bringUpDownstreamPCIe(USB4PortSlot *slot) {
     uint8_t hostLaneCred = calcLaneCredits(0, slot->lane0Port, bonded);
     uint8_t dsLaneCred   = calcLaneCredits(dsRoute, dsUpPort, bonded);
 
+    // Check existing pre-boot PCIe tunnel state before programming hops:
+    // - If TRP already has a live working PCIe device AND both ends have PE=1, adopt it cleanly
+    //   without bouncing PE=0 (avoids "Disk Not Ejected Properly" on cold-booted NVMe drives!).
+    // - Only bounce PE=0 if PE=1 is wedged WITHOUT any live PCI child on TRP.
+    uint32_t preHostCs0 = 0;
+    uint32_t preDsCs0   = 0;
+    (void)cfgRead(0, kUSB4SpacePort, slot->hostPciePort,
+                  slot->hostPcieCapOff + USB4_ADP_PCIE_CS_0, 1, &preHostCs0, 150);
+    (void)cfgRead(dsRoute, kUSB4SpacePort, dsPcieUpPort,
+                  dsPcieCapOff + USB4_ADP_PCIE_CS_0, 1, &preDsCs0, 150);
+    if (hasLivePci && (preHostCs0 & USB4_ADP_PCIE_CS_0_PE) && (preDsCs0 & USB4_ADP_PCIE_CS_0_PE)) {
+        usb4PortSetConfigured(slot, true);
+        slot->tunnelActive = true;
+        publishDownstreamTbNode(slot, dsRoute, vid, did, rev, dsVer,
+                                dsUpPort, dsLane0Cap, dsLane1Port, dsLane1Cap);
+        char adoptSummary[200];
+        snprintf(adoptSummary, sizeof(adoptSummary),
+                 "ACTIVE_ADOPTED hostP%u<->laneP%u<->dsLaneP%u<->dsPcieP%u bonded=%u hostCs0=0x%08x dsCs0=0x%08x",
+                 slot->hostPciePort, slot->lane0Port, dsUpPort, dsPcieUpPort,
+                 bonded ? 1 : 0, preHostCs0, preDsCs0);
+        setProperty(pcieKey, adoptSummary);
+        LOG("STAGE 4 PCIE TUNNEL (ADOPTED): %s", adoptSummary);
+        return true;
+    }
+    if (!hasLivePci && ((preHostCs0 & USB4_ADP_PCIE_CS_0_PE) || (preDsCs0 & USB4_ADP_PCIE_CS_0_PE))) {
+        uint32_t zero = 0;
+        (void)cfgWrite(0, kUSB4SpacePort, slot->hostPciePort,
+                       slot->hostPcieCapOff + USB4_ADP_PCIE_CS_0, 1, &zero, 150);
+        (void)cfgWrite(dsRoute, kUSB4SpacePort, dsPcieUpPort,
+                       dsPcieCapOff + USB4_ADP_PCIE_CS_0, 1, &zero, 150);
+        (void)deactivateHop(0, slot->hostPciePort, USB4_PCI_HOPID);
+        (void)deactivateHop(0, slot->lane0Port, USB4_PCI_HOPID);
+        LOG("bringUpDownstreamPCIe: bounced dead pre-boot PCIe link on P%02u (hostCs0=0x%08x dsCs0=0x%08x)",
+            slot->lane0Port, preHostCs0, preDsCs0);
+        setProperty("Stage4_ColdBoot_Reset", "bounced_dead_preboot");
+        IOSleep(800);
+    }
+
     // 4 Hop entries (HopID 8, priority 3, weight 1, matching Linux tb_tunnel_alloc_pci + tb_path_activate):
     // Down Hop 0: Host PCIE_DOWN (source) -> Host LANE 0
     bool ok = programHop(0, slot->hostPciePort, USB4_PCI_HOPID,
@@ -1687,6 +1885,7 @@ bool LNLUSB4::bringUpDownstreamPCIe(USB4PortSlot *slot) {
         return false;
     }
 
+    usb4PortSetConfigured(slot, true);
     slot->tunnelActive = true;
     publishDownstreamTbNode(slot, dsRoute, vid, did, rev, dsVer,
                             dsUpPort, dsLane0Cap, dsLane1Port, dsLane1Cap);
@@ -1847,7 +2046,8 @@ bool LNLUSB4::enumerateHostRouter() {
         char pCaps[96];
         uint8_t laneCapOff = 0;
         uint8_t adapCapOff = 0;
-        dumpCapList(0, kUSB4SpacePort, p, pCap, pCaps, sizeof(pCaps), &laneCapOff, &adapCapOff);
+        uint8_t usb4CapOff = 0;
+        dumpCapList(0, kUSB4SpacePort, p, pCap, pCaps, sizeof(pCaps), &laneCapOff, &adapCapOff, &usb4CapOff);
 
         char extra[96] = "";
         uint8_t laneState = 0xff;
@@ -1855,6 +2055,11 @@ bool LNLUSB4::enumerateHostRouter() {
         if (pType == kUSB4PortLane && laneCapOff != 0) {
             uint32_t lc[2] = {0};
             if (cfgRead(0, kUSB4SpacePort, p, laneCapOff, 2, lc, 150)) {
+                if (lc[1] & USB4_LANE_CS_1_LD) {
+                    lc[1] &= ~USB4_LANE_CS_1_LD;
+                    (void)cfgWrite(0, kUSB4SpacePort, p, laneCapOff + USB4_LANE_ADP_CS_1, 1, &lc[1], 120);
+                    (void)cfgRead(0, kUSB4SpacePort, p, laneCapOff, 2, lc, 150);
+                }
                 uint32_t state = (lc[1] >> 26) & 0xfU;
                 uint32_t speed = (lc[1] >> 16) & 0xfU;
                 uint32_t width = (lc[1] >> 20) & 0x3fU;
@@ -1865,7 +2070,18 @@ bool LNLUSB4::enumerateHostRouter() {
             if ((p % 2 == 1) && fPortCount < MAX_USB4_PORTS) {
                 fPorts[fPortCount].lane0Port = p;
                 fPorts[fPortCount].lane0CapOff = laneCapOff;
+                fPorts[fPortCount].usb4CapOff = usb4CapOff;
                 fPorts[fPortCount].lastLaneState = laneState;
+                if (usb4CapOff != 0) {
+                    uint32_t cs18 = 0, cs19 = 0;
+                    (void)cfgRead(0, kUSB4SpacePort, p, usb4CapOff + USB4_PORT_CS_18, 1, &cs18, 120);
+                    (void)cfgRead(0, kUSB4SpacePort, p, usb4CapOff + USB4_PORT_CS_19, 1, &cs19, 120);
+                    char uKey[40], uVal[96];
+                    snprintf(uKey, sizeof(uKey), "Stage2_Port_%02u_USB4", p);
+                    snprintf(uVal, sizeof(uVal), "cap=0x%02x cs18=0x%08x cs19=0x%08x lc1=0x%08x",
+                             usb4CapOff, cs18, cs19, lc[1]);
+                    setProperty(uKey, uVal);
+                }
                 fPortCount++;
             } else if ((p % 2 == 0) && fPortCount > 0 &&
                        fPorts[fPortCount - 1].lane0Port == p - 1) {
@@ -1895,13 +2111,8 @@ bool LNLUSB4::enumerateHostRouter() {
     discoverTRPBridges();
     publishHostTbTopology(vid, did, rev, upPort, tbVer);
 
-    // If any USB4 port is ALREADY in CL0 at boot, bring up Downstream Router + PCIe Tunnel immediately!
-    for (uint8_t i = 0; i < fPortCount; i++) {
-        if (fPorts[i].lastLaneState == 2U) {
-            (void)bringUpDownstreamPCIe(&fPorts[i]);
-        }
-    }
-
+    // Defer cold-boot / post-wake downstream PCIe bring-up to pollTimerFired (1.5s)
+    // so TRP0/TRP1 hot-plug interrupts and any BIOS pre-boot PCIe children are settled first.
     return true;
 }
 
@@ -1954,7 +2165,7 @@ bool LNLUSB4::setupInterrupts() {
     fPollTimer = IOTimerEventSource::timerEventSource(this, &LNLUSB4::pollTimerFired);
     if (fPollTimer) {
         if (fWorkLoop->addEventSource(fPollTimer) == kIOReturnSuccess) {
-            fPollTimer->setTimeoutMS(2000);
+            fPollTimer->setTimeoutMS(1500);
         } else {
             OSSafeReleaseNULL(fPollTimer);
         }
@@ -2122,6 +2333,7 @@ void LNLUSB4::pollTimerFired(OSObject *owner, IOTimerEventSource *sender) {
         self->setProperty("Stage3_Poll_RxCaught", (uint64_t)self->fPollRxCount, 32);
     }
 
+    uint32_t nextPollMs = 2000;
     if (self->fPortCount > 0) {
         if (self->fInterruptSource) {
             self->fInterruptSource->disable();
@@ -2134,6 +2346,21 @@ void LNLUSB4::pollTimerFired(OSObject *owner, IOTimerEventSource *sender) {
             uint32_t lc[2] = {0};
             if (self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->lane0CapOff, 2, lc, 100)) {
                 uint8_t state = static_cast<uint8_t>((lc[1] >> 26) & 0xfU);
+                if (state != 2U && !slot->tunnelActive && !slot->bootResetDone && slot->usb4CapOff != 0) {
+                    slot->bootResetDone = true;
+                    uint32_t pre18 = 0, pre19 = 0, post18 = 0, post19 = 0;
+                    (void)self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_18, 1, &pre18, 120);
+                    (void)self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_19, 1, &pre19, 120);
+                    bool dprOk = self->usb4PortReset(slot);
+                    (void)self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_18, 1, &post18, 120);
+                    (void)self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_19, 1, &post19, 120);
+                    char dKey[40], dVal[128];
+                    snprintf(dKey, sizeof(dKey), "Stage4_BootDPR_P%02u", slot->lane0Port);
+                    snprintf(dVal, sizeof(dVal), "ok=%u pre=(0x%08x,0x%08x) post=(0x%08x,0x%08x)",
+                             dprOk ? 1 : 0, pre18, pre19, post18, post19);
+                    self->setProperty(dKey, dVal);
+                    nextPollMs = 600;
+                }
                 if (state != slot->lastLaneState || (state == 2U && !slot->tunnelActive)) {
                     slot->lastLaneState = state;
                     char stKey[32];
@@ -2144,6 +2371,7 @@ void LNLUSB4::pollTimerFired(OSObject *owner, IOTimerEventSource *sender) {
                              (lc[1] >> 16) & 0xfU, (lc[1] >> 20) & 0x3fU);
                     self->setProperty(stKey, stVal);
                     if (state == 2U && !slot->tunnelActive) {
+                        slot->bootResetDone = true;
                         (void)self->bringUpDownstreamPCIe(slot);
                     } else if (state != 2U && slot->tunnelActive) {
                         self->tearDownDownstreamPCIe(slot);
@@ -2161,12 +2389,12 @@ void LNLUSB4::pollTimerFired(OSObject *owner, IOTimerEventSource *sender) {
     }
 
     if (sender) {
-        sender->setTimeoutMS(2000);
+        sender->setTimeoutMS(nextPollMs);
     }
 }
 
 bool LNLUSB4::start(IOService *provider) {
-    LOG("start: Stage 6 Lunar Lake USB4 SW CM + Native System Info TB/USB4 Reporting v0.6.1");
+    LOG("start: Stage 6 Lunar Lake USB4 SW CM + Native System Info + Pre-Boot Adoption v0.6.4");
 
     if (!super::start(provider)) {
         return false;
@@ -2232,6 +2460,7 @@ IOReturn LNLUSB4::setPowerState(unsigned long powerStateOrdinal, IOService * /*w
             for (uint8_t i = 0; i < fPortCount; i++) {
                 if (fPorts[i].tunnelActive) {
                     tearDownDownstreamPCIe(&fPorts[i]);
+                    (void)usb4PortReset(&fPorts[i]);
                 }
             }
             if (fTbRootSwitch) {
@@ -2296,6 +2525,7 @@ void LNLUSB4::stop(IOService *provider) {
     for (uint8_t i = 0; i < fPortCount; i++) {
         if (fPorts[i].tunnelActive) {
             tearDownDownstreamPCIe(&fPorts[i]);
+            (void)usb4PortReset(&fPorts[i]);
         }
     }
     teardownHostTbTopology();

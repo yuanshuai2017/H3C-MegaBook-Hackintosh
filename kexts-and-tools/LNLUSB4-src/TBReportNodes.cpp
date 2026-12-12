@@ -139,10 +139,10 @@ const char *tbLookupModelName(uint16_t vid, uint16_t did) {
     if ((vid == 0x8087 || vid == 0x8086) && did == 0xa000) {
         return "Lunar Lake USB4 Host Router";
     }
-    if (vid == 0x174c && (did == 0x2463 || did == 0x2464)) {
+    if ((vid == 0x174c || vid == 0x1b21) && (did == 0x2463 || did == 0x2464)) {
         return "ASM2464PD USB4 NVMe Enclosure";
     }
-    if (vid == 0x174c && did == 0x2461) {
+    if ((vid == 0x174c || vid == 0x1b21) && did == 0x2461) {
         return "ASM2464PDX USB4 Device";
     }
     if (vid == 0x8086 && (did == 0x0b26 || did == 0x0b27)) {
