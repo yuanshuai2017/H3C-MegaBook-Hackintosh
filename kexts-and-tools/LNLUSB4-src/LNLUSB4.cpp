@@ -28,6 +28,7 @@ bool LNLUSB4::init(OSDictionary *dict) {
     fPCIOpened = false;
     fHopCount = 0;
     fForcePowerAsserted = false;
+    fPmCapOffset = 0;
 
     fTxRingDescMem = nullptr;
     fRxRingDescMem = nullptr;
@@ -146,6 +147,7 @@ void LNLUSB4::probePCIConfig() {
     UInt8 pmCapOffset = 0;
     uint32_t pmCsr = 0xffffffffU;
     if (fPCIDevice->findPCICapability(kIOPCIPowerManagementCapability, &pmCapOffset)) {
+        fPmCapOffset = pmCapOffset;
         pmCsr = fPCIDevice->configRead32(static_cast<UInt8>(pmCapOffset + 4));
     }
 
@@ -317,6 +319,50 @@ void LNLUSB4::evalTDM0PS0() {
         setProperty("Stage2_TDM0_PS0", "missing");
     }
     OSSafeReleaseNULL(acpiProp);
+}
+
+void LNLUSB4::evalTDM0PS3() {
+    OSObject *acpiProp = fPCIDevice->copyProperty("acpi-device");
+    IOACPIPlatformDevice *tdmAcpi = OSDynamicCast(IOACPIPlatformDevice, acpiProp);
+    if (tdmAcpi && tdmAcpi->validateObject("_PS3") == kIOReturnSuccess) {
+        IOReturn ret = tdmAcpi->evaluateObject("_PS3");
+        setProperty("Stage5_TDM0_PS3", (ret == kIOReturnSuccess) ? "ok" : "err");
+    } else {
+        setProperty("Stage5_TDM0_PS3", "missing");
+    }
+    OSSafeReleaseNULL(acpiProp);
+}
+
+uint16_t LNLUSB4::setPCIPowerStateD3(bool toD3) {
+    if (!fPCIDevice) {
+        return 0xffffU;
+    }
+    if (fPmCapOffset == 0) {
+        UInt8 off = 0;
+        if (fPCIDevice->findPCICapability(kIOPCIPowerManagementCapability, &off)) {
+            fPmCapOffset = off;
+        }
+    }
+    if (fPmCapOffset == 0) {
+        return 0xffffU;
+    }
+
+    UInt8 pmcsrOff = static_cast<UInt8>(fPmCapOffset + 4);
+    uint16_t pmcsr = fPCIDevice->configRead16(pmcsrOff);
+    if (pmcsr == 0xffffU) {
+        return pmcsr;
+    }
+
+    uint16_t targetState = toD3 ? static_cast<uint16_t>(kPCIPMCSPowerStateD3)
+                                : static_cast<uint16_t>(kPCIPMCSPowerStateD0);
+    if ((pmcsr & kPCIPMCSPowerStateMask) != targetState) {
+        // Clear bits [1:0] and set target D-state; do not write 1 to RW1C PME_Status (bit 15)
+        uint16_t newPmcsr = static_cast<uint16_t>((pmcsr & ~(kPCIPMCSPowerStateMask | 0x8000U)) | targetState);
+        fPCIDevice->configWrite16(pmcsrOff, newPmcsr);
+        IOSleep(10); // PCI PM spec D0<->D3hot transition delay
+        pmcsr = fPCIDevice->configRead16(pmcsrOff);
+    }
+    return pmcsr;
 }
 
 void LNLUSB4::negotiateUSB4OSC() {
@@ -1133,6 +1179,202 @@ void LNLUSB4::discoverTRPBridges() {
              (fPortCount >= 1 && fPorts[0].trpBridge) ? 1 : 0,
              (fPortCount >= 2 && fPorts[1].trpBridge) ? 1 : 0);
     setProperty("Stage4_TRP_Found", trpInfo);
+
+    // Ensure DevCtl2.LTR_EN is enabled on discovered TRPs (IOPCIFamily does not restore LTR_EN
+    // after deep S0ix / TCSS power-gating wakes).
+    ensureTRPLtrEnabled();
+}
+
+bool LNLUSB4::trpHasPciChildren(USB4PortSlot *slot) {
+    if (!slot || !slot->trpBridge) {
+        return false;
+    }
+    bool hasPciChildren = false;
+    OSIterator *it1 = slot->trpBridge->getChildIterator(gIOServicePlane);
+    if (it1) {
+        OSObject *c1 = nullptr;
+        while ((c1 = it1->getNextObject()) != nullptr && !hasPciChildren) {
+            IORegistryEntry *bridgeEntry = OSDynamicCast(IORegistryEntry, c1);
+            if (!bridgeEntry) {
+                continue;
+            }
+            OSIterator *it2 = bridgeEntry->getChildIterator(gIOServicePlane);
+            if (it2) {
+                if (it2->getNextObject() != nullptr) {
+                    hasPciChildren = true;
+                }
+                it2->release();
+            }
+        }
+        it1->release();
+    }
+    return hasPciChildren;
+}
+
+void LNLUSB4::ensureTRPLtrEnabled() {
+    char buf[128] = "";
+    size_t pos = 0;
+    for (uint8_t i = 0; i < fPortCount; i++) {
+        IOPCIDevice *trp = fPorts[i].trpBridge;
+        if (!trp || trp->configRead16(kIOPCIConfigVendorID) == 0xffffU) {
+            continue;
+        }
+        UInt8 pcieCapOff = 0;
+        if (!trp->findPCICapability(kIOPCIPCIExpressCapability, &pcieCapOff)) {
+            continue;
+        }
+        uint32_t devCap2 = trp->configRead32(static_cast<UInt8>(pcieCapOff + 0x24));
+        uint16_t devCtl2 = trp->configRead16(static_cast<UInt8>(pcieCapOff + 0x28));
+        uint16_t afterCtl2 = devCtl2;
+        if ((devCap2 & 0x0800U) && !(devCtl2 & 0x0400U)) {
+            trp->configWrite16(static_cast<UInt8>(pcieCapOff + 0x28), static_cast<UInt16>(devCtl2 | 0x0400U));
+            afterCtl2 = trp->configRead16(static_cast<UInt8>(pcieCapOff + 0x28));
+        }
+        int n = snprintf(buf + pos, sizeof(buf) - pos, "%sslot%u:0x%04x->0x%04x",
+                         (pos > 0) ? " " : "", i, devCtl2, afterCtl2);
+        if (n > 0 && static_cast<size_t>(n) < sizeof(buf) - pos) {
+            pos += static_cast<size_t>(n);
+        }
+    }
+    if (pos > 0) {
+        setProperty("Stage5_TRP_LTR_Init", buf);
+    }
+}
+
+bool LNLUSB4::resetEmptyTRPLtr(USB4PortSlot *slot, const char *reason, bool allowD3Bounce) {
+    // Work around Intel TCSS/iTBT Root Port (TRP0/TRP1) retaining the last downstream endpoint's
+    // low-latency LTR (e.g. 204.8 us in PMC 0x1ba8) after a surprise hot-unplug, which otherwise
+    // permanently blocks Lunar Lake S0ix (SLP_S0 / S0i2.1 = 0%) until reboot.
+    if (!slot || !slot->trpBridge || slot->tunnelActive) {
+        return false;
+    }
+    IOPCIDevice *trp = slot->trpBridge;
+    if (trp->configRead16(kIOPCIConfigVendorID) == 0xffffU) {
+        return false;
+    }
+
+    UInt8 pcieCapOff = 0;
+    UInt8 pmCapOff = 0;
+    (void)trp->findPCICapability(kIOPCIPCIExpressCapability, &pcieCapOff);
+    (void)trp->findPCICapability(kIOPCIPowerManagementCapability, &pmCapOff);
+
+    // Wait briefly (up to 200 ms) for IOPCIFamily to finish detaching dead child & link-down
+    bool hasChildren = trpHasPciChildren(slot);
+    uint16_t lnkSts = pcieCapOff ? trp->configRead16(static_cast<UInt8>(pcieCapOff + 0x12)) : 0;
+    for (int wait = 0; wait < 20 && (hasChildren || (lnkSts & 0x2000U)); wait++) {
+        IOSleep(10);
+        hasChildren = trpHasPciChildren(slot);
+        lnkSts = pcieCapOff ? trp->configRead16(static_cast<UInt8>(pcieCapOff + 0x12)) : 0;
+    }
+
+    uint32_t devCap2 = pcieCapOff ? trp->configRead32(static_cast<UInt8>(pcieCapOff + 0x24)) : 0;
+    uint16_t devCtl2Before = pcieCapOff ? trp->configRead16(static_cast<UInt8>(pcieCapOff + 0x28)) : 0;
+    uint16_t pmcsrBefore = pmCapOff ? trp->configRead16(static_cast<UInt8>(pmCapOff + 4)) : 0xffffU;
+    uint32_t ltrovr = trp->extendedConfigRead32(0x400);
+    uint32_t ltrovr2 = trp->extendedConfigRead32(0x404);
+
+    bool hasPs3 = false;
+    OSObject *acpiProp = trp->copyProperty("acpi-device");
+    IOACPIPlatformDevice *trpAcpi = OSDynamicCast(IOACPIPlatformDevice, acpiProp);
+    if (trpAcpi && trpAcpi->validateObject("_PS3") == kIOReturnSuccess) {
+        hasPs3 = true;
+    }
+    OSSafeReleaseNULL(acpiProp);
+
+    char key[48];
+    snprintf(key, sizeof(key), "Stage5_TRP_LtrReset_P%02u", slot->lane0Port);
+
+    if (hasChildren || (lnkSts & 0x2000U)) {
+        char skipBuf[192];
+        snprintf(skipBuf, sizeof(skipBuf),
+                 "%s skipped_busy child=%u lnk=0x%04x ctl2=0x%04x pm=0x%04x ovr=0x%08x/%08x ps3=%u",
+                 reason ? reason : "?", hasChildren ? 1 : 0, lnkSts,
+                 devCtl2Before, pmcsrBefore, ltrovr, ltrovr2, hasPs3 ? 1 : 0);
+        setProperty(key, skipBuf);
+        LOG("resetEmptyTRPLtr(P%02u): %s", slot->lane0Port, skipBuf);
+        return false;
+    }
+
+    // Step 1: PCIe §6.18 LTR_EN 1 -> 0 -> 1 pulse forces an upstream "No Requirement" LTR message
+    // and leaves LTR_EN = 1 (matching BIOS cold-boot state).
+    bool ltrSupported = (pcieCapOff != 0 && (devCap2 & 0x0800U) != 0);
+    if (ltrSupported) {
+        UInt8 ctl2Off = static_cast<UInt8>(pcieCapOff + 0x28);
+        if (!(devCtl2Before & 0x0400U)) {
+            trp->configWrite16(ctl2Off, static_cast<UInt16>(devCtl2Before | 0x0400U));
+            (void)trp->configRead16(ctl2Off);
+            IODelay(100);
+        }
+        trp->configWrite16(ctl2Off, static_cast<UInt16>(devCtl2Before & ~0x0400U));
+        (void)trp->configRead16(ctl2Off);
+        IOSleep(2);
+        trp->configWrite16(ctl2Off, static_cast<UInt16>(devCtl2Before | 0x0400U));
+        (void)trp->configRead16(ctl2Off);
+        IODelay(100);
+    }
+
+    // Step 2: Bounce empty TRP D0 -> D3hot (10 ms) -> D0 (10 ms) so the Intel Root Port PMU
+    // unconditionally flushes cached downstream LTR (PMC 0x1ba8 -> req=0), while preserving all
+    // PCIe bridge / hot-plug configuration registers.
+    uint16_t pmcsrD3 = 0xffffU;
+    uint16_t pmcsrD0 = pmcsrBefore;
+    uint32_t restoredMask = 0;
+
+    if (allowD3Bounce && pmCapOff != 0 && pmcsrBefore != 0xffffU) {
+        uint16_t savedCmd     = trp->configRead16(kIOPCIConfigCommand);
+        uint32_t savedBus     = trp->configRead32(0x18);
+        uint16_t savedLinkCtl = pcieCapOff ? trp->configRead16(static_cast<UInt8>(pcieCapOff + 0x10)) : 0;
+        uint16_t savedSlotCtl = pcieCapOff ? trp->configRead16(static_cast<UInt8>(pcieCapOff + 0x18)) : 0;
+        uint16_t savedDevCtl2 = ltrSupported ? static_cast<uint16_t>(devCtl2Before | 0x0400U) : devCtl2Before;
+
+        UInt8 pmcsrOff = static_cast<UInt8>(pmCapOff + 4);
+        uint16_t d3Val = static_cast<uint16_t>((pmcsrBefore & ~(kPCIPMCSPowerStateMask | 0x8000U)) | kPCIPMCSPowerStateD3);
+        trp->configWrite16(pmcsrOff, d3Val);
+        (void)trp->configRead16(pmcsrOff);
+        IOSleep(10);
+        pmcsrD3 = trp->configRead16(pmcsrOff);
+
+        uint16_t d0Val = static_cast<uint16_t>((pmcsrD3 & ~(kPCIPMCSPowerStateMask | 0x8000U)) | kPCIPMCSPowerStateD0);
+        trp->configWrite16(pmcsrOff, d0Val);
+        (void)trp->configRead16(pmcsrOff);
+        IOSleep(10);
+        pmcsrD0 = trp->configRead16(pmcsrOff);
+
+        if (trp->configRead32(0x18) != savedBus) {
+            trp->configWrite32(0x18, savedBus);
+            restoredMask |= 0x01U;
+        }
+        if (trp->configRead16(kIOPCIConfigCommand) != savedCmd) {
+            trp->configWrite16(kIOPCIConfigCommand, savedCmd);
+            restoredMask |= 0x02U;
+        }
+        if (pcieCapOff) {
+            if (trp->configRead16(static_cast<UInt8>(pcieCapOff + 0x10)) != savedLinkCtl) {
+                trp->configWrite16(static_cast<UInt8>(pcieCapOff + 0x10), savedLinkCtl);
+                restoredMask |= 0x04U;
+            }
+            if (trp->configRead16(static_cast<UInt8>(pcieCapOff + 0x18)) != savedSlotCtl) {
+                trp->configWrite16(static_cast<UInt8>(pcieCapOff + 0x18), savedSlotCtl);
+                restoredMask |= 0x08U;
+            }
+            if (trp->configRead16(static_cast<UInt8>(pcieCapOff + 0x28)) != savedDevCtl2) {
+                trp->configWrite16(static_cast<UInt8>(pcieCapOff + 0x28), savedDevCtl2);
+                restoredMask |= 0x10U;
+            }
+        }
+    }
+
+    uint16_t devCtl2After = pcieCapOff ? trp->configRead16(static_cast<UInt8>(pcieCapOff + 0x28)) : 0;
+    slot->ltrDirty = false;
+
+    char diagBuf[224];
+    snprintf(diagBuf, sizeof(diagBuf),
+             "%s ok ctl2=0x%04x->0x%04x pm=0x%04x->0x%04x->0x%04x rst=0x%x ovr=0x%08x/%08x ps3=%u",
+             reason ? reason : "?", devCtl2Before, devCtl2After,
+             pmcsrBefore, pmcsrD3, pmcsrD0, restoredMask, ltrovr, ltrovr2, hasPs3 ? 1 : 0);
+    setProperty(key, diagBuf);
+    LOG("resetEmptyTRPLtr(P%02u): %s", slot->lane0Port, diagBuf);
+    return true;
 }
 
 bool LNLUSB4::findLiveTRPChildPciId(USB4PortSlot *slot, uint16_t *outVid, uint16_t *outDid, uint8_t *outRev) {
@@ -1299,6 +1541,7 @@ void LNLUSB4::tearDownDownstreamPCIe(USB4PortSlot *slot) {
     usb4PortSetConfigured(slot, false);
     slot->tunnelActive = false;
     removeDownstreamTbNode(slot);
+    (void)resetEmptyTRPLtr(slot, "unplug", true);
 
     char key[40];
     snprintf(key, sizeof(key), "Stage4_PCIe_P%02u", slot->lane0Port);
@@ -1645,6 +1888,7 @@ bool LNLUSB4::bringUpDownstreamPCIe(USB4PortSlot *slot) {
         // adopt the active tunnel cleanly so System Information reports it and unplug/sleep teardown works!
         if (hasLivePci) {
             slot->tunnelActive = true;
+            slot->ltrDirty = true;
             publishDownstreamTbNode(slot, dsRoute, livePciVid, livePciDid, livePciRev,
                                     0x20U, 1, 0, 0, 0);
             char adoptBuf[160];
@@ -1825,6 +2069,7 @@ bool LNLUSB4::bringUpDownstreamPCIe(USB4PortSlot *slot) {
     if (hasLivePci && (preHostCs0 & USB4_ADP_PCIE_CS_0_PE) && (preDsCs0 & USB4_ADP_PCIE_CS_0_PE)) {
         usb4PortSetConfigured(slot, true);
         slot->tunnelActive = true;
+        slot->ltrDirty = true;
         publishDownstreamTbNode(slot, dsRoute, vid, did, rev, dsVer,
                                 dsUpPort, dsLane0Cap, dsLane1Port, dsLane1Cap);
         char adoptSummary[200];
@@ -1897,6 +2142,7 @@ bool LNLUSB4::bringUpDownstreamPCIe(USB4PortSlot *slot) {
 
     usb4PortSetConfigured(slot, true);
     slot->tunnelActive = true;
+    slot->ltrDirty = true;
     publishDownstreamTbNode(slot, dsRoute, vid, did, rev, dsVer,
                             dsUpPort, dsLane0Cap, dsLane1Port, dsLane1Cap);
     IOSleep(100);
@@ -2516,7 +2762,7 @@ void LNLUSB4::pollTimerFired(OSObject *owner, IOTimerEventSource *sender) {
 }
 
 bool LNLUSB4::start(IOService *provider) {
-    LOG("start: Stage 7 Lunar Lake USB4 SW CM + Pure MSI Event-Driven + Power Optimized v0.7.0");
+    LOG("start: Stage 7 Lunar Lake USB4 SW CM + Pure MSI Event-Driven + S0ix D3hot/TRP-LTR v0.7.2");
 
     if (!super::start(provider)) {
         return false;
@@ -2555,7 +2801,9 @@ bool LNLUSB4::start(IOService *provider) {
         }
     }
 
-    // 4. Register power management for S0ix / Sleep / Wake recovery
+    // 4. Enable PCI D3hot power management & register power driver for S0ix / Sleep / Wake recovery
+    IOReturn pciPmRet = fPCIDevice->enablePCIPowerManagement(kPCIPMCSPowerStateD3);
+    setProperty("Stage5_PCI_PM_D3", (pciPmRet == kIOReturnSuccess) ? "enabled" : "err");
     PMinit();
     provider->joinPMtree(this);
     registerPowerDriver(this, gPowerStates, 2);
@@ -2583,6 +2831,8 @@ IOReturn LNLUSB4::setPowerState(unsigned long powerStateOrdinal, IOService * /*w
                 if (fPorts[i].tunnelActive) {
                     tearDownDownstreamPCIe(&fPorts[i]);
                     (void)usb4PortReset(&fPorts[i]);
+                } else if (fPorts[i].ltrDirty) {
+                    (void)resetEmptyTRPLtr(&fPorts[i], "sleep", true);
                 }
             }
             if (fTbRootSwitch) {
@@ -2602,7 +2852,13 @@ IOReturn LNLUSB4::setPowerState(unsigned long powerStateOrdinal, IOService * /*w
             }
             if (fForcePowerAsserted && fPCIDevice) {
                 assertForcePower(false);
+                IOSleep(10);
             }
+            // Enter PCI D3hot (PMCSR[1:0] = 0b11) and notify IOM via TDM0._PS3 so Lunar Lake PMC reaches S0ix!
+            uint16_t sleepPmcsr = setPCIPowerStateD3(true);
+            publishHexProp("Stage5_Sleep_PMCSR", sleepPmcsr, 16);
+            evalTDM0PS3();
+            LOG("setPowerState: sleep ready (PMCSR=0x%04x)", sleepPmcsr);
         }
         return kIOPMAckImplied;
     }
@@ -2614,11 +2870,23 @@ IOReturn LNLUSB4::setPowerState(unsigned long powerStateOrdinal, IOService * /*w
         LOG("setPowerState: waking up (#%u)", fWakeCount);
         setProperty("Stage5_WakeCount", (uint64_t)fWakeCount, 32);
 
+        // Restore PCI D0 (PMCSR[1:0] = 0b00) before enabling Memory/BusMaster & running _PS0
+        uint16_t wakePmcsr = setPCIPowerStateD3(false);
         if (fPCIDevice) {
             fPCIDevice->setMemoryEnable(true);
             fPCIDevice->setBusMasterEnable(true);
         }
         evalTDM0PS0();
+        if (wakePmcsr == 0xffffU || (wakePmcsr & kPCIPMCSPowerStateMask) != kPCIPMCSPowerStateD0) {
+            // Re-ensure D0 + Memory/BusMaster if device was gated in D3cold before _PS0
+            wakePmcsr = setPCIPowerStateD3(false);
+            if (fPCIDevice) {
+                fPCIDevice->setMemoryEnable(true);
+                fPCIDevice->setBusMasterEnable(true);
+            }
+        }
+        publishHexProp("Stage5_Wake_PMCSR", wakePmcsr, 16);
+
         negotiateUSB4OSC();
         IOSleep(100);
         assertForcePower(true);

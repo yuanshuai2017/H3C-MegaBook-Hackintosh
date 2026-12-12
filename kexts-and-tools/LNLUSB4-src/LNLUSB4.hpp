@@ -29,6 +29,7 @@ struct USB4PortSlot {
     uint8_t      receptacleId;   // 1-based USB-C / TB4 receptacle ID (1 or 2)
     uint8_t      lastLaneState;  // Last observed Lane 0 state
     bool         tunnelActive;   // True if PCIe tunnel currently established
+    bool         ltrDirty;       // True if a downstream PCIe device sent LTR since last TRP reset
     bool         bootResetDone;  // One-shot cold-boot/reboot DPR recovery attempted
     uint8_t      hotPlugRetries; // Training-state retry counter for MSI hotplug events
     uint32_t     lane0SupSpeed;  // Cached LANE_ADP_CS_0[19:16]
@@ -57,6 +58,7 @@ private:
     bool fPCIOpened;
     uint32_t fHopCount;
     bool fForcePowerAsserted;
+    UInt8 fPmCapOffset;
 
     // Control Ring 0 DMA buffers
     IOBufferMemoryDescriptor *fTxRingDescMem;
@@ -125,6 +127,8 @@ private:
     bool assertForcePower(bool enable);
     void configureLTR();
     void evalTDM0PS0();
+    void evalTDM0PS3();
+    uint16_t setPCIPowerStateD3(bool toD3);
     void negotiateUSB4OSC();
     IOBufferMemoryDescriptor *allocDMABuffer(size_t bytes, uint64_t *outPhys, void **outVirt);
     bool initControlRings();
@@ -166,6 +170,9 @@ private:
                     bool ingressFc, bool egressFc);
     bool deactivateHop(uint64_t route, uint8_t inPort, uint16_t inHop);
     void discoverTRPBridges();
+    bool trpHasPciChildren(USB4PortSlot *slot);
+    void ensureTRPLtrEnabled();
+    bool resetEmptyTRPLtr(USB4PortSlot *slot, const char *reason, bool allowD3Bounce);
     bool findLiveTRPChildPciId(USB4PortSlot *slot, uint16_t *outVid, uint16_t *outDid, uint8_t *outRev);
     void shrinkEmptyTRPSubordinate(USB4PortSlot *excludeSlot);
     bool bringUpDownstreamPCIe(USB4PortSlot *slot);

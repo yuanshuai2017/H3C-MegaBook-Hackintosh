@@ -1,3 +1,4 @@
+
 # LNLUSB4
 
 **English** | [简体中文](README_CN.md)
@@ -13,14 +14,14 @@ Developed and verified on **H3C MegaBook 14** (`Intel Core Ultra 5 228V`, macOS 
   - Configures `ForcePower` (`VS_CAP_22`), `LTR` (`VS_CAP_15`), and Control Ring 0 DMA + MSI interrupts
 - **40 Gbps Dual-Lane Bonding & Bidirectional PCIe Tunneling**:
   - Automatically unlocks downstream lanes, enables Gen3 x2 Dual-Lane Bonding (`40 Gb/s`), and builds `HopID = 8` bidirectional PCIe tunnels on both Type-C ports (`TRP0@7` `8086:a84e` & `TRP1@7,1` `8086:a84f`)
-  - Drives external USB4 NVMe enclosures (e.g. ASMedia `ASM2464PD` `174c:2463`) natively via `IONVMeController` (`PCIe Gen3 x4`, `8.0 GT/s`, TRIM & S.M.A.R.T.)
+  - Drives external USB4 NVMe enclosures (e.g. ASMedia `ASM2464PD` `174c:2463`) natively via `IONVMeController` (`PCIe Gen3 x4`, `8.0 GT/s`, TRIM & S.M.A.R.T.), verified up to **`1802.3 MB/s`** raw sequential read (`QD=16`, `256 KiB` blocks) on a 128 GB OEM SK hynix NVMe SSD
 - **Hot-Plug, Port-Swap & Cold-Boot Recovery**:
   - Automatic empty-TRP `Subordinate Bus` shrinking to prevent `IOPCIFamily` bus collisions across port swaps
   - USB4 §6.9 Downstream Port Reset (`PORT_CS_19.DPR`) on shutdown/sleep and boot-time `CLd` recovery + pre-boot PCIe tunnel adoption (cold-boot / reboot works without replugging)
 - **Pure MSI Event-Driven Power Optimization & S0ix Sleep / Wake**:
   - Hardware-level RX0 interrupt masking around synchronous config accesses eliminates spurious MSIs (`0` steady-state spurious IRQs)
   - Adaptive two-phase timer drops continuous 2 s polling after boot/wake settlement (`event_driven_idle`: 60 s zero-DMA pure-RAM check; `event_driven_active`: 30 s zero-MSI safety watchdog)
-  - Cleanly tears down tunnels, stops Control Ring 0, and drops `ForcePower` before sleep; restores SW CM and re-enumerates devices on wake
+  - Full S0ix deep-idle compliance: registers `enablePCIPowerManagement(kPCIPMCSPowerStateD3)`, tears down tunnels, stops Control Ring 0, drops `ForcePower`, transitions `00:0d.2` to `D3hot` (`PMCSR = 0x000b`), and evaluates `TDM0._PS3` before sleep; restores `D0` + `TDM0._PS0` + `TRP0/1` `DevCtl2.LTR_EN` on wake, and resets stale `TRP0/1` LTR (`DevCtl2.LTR_EN` pulse + lossless `D3hot -> D0` bounce) on hot-unplug so PMC `0x1ba8` never stays latched (verified **`99.7%`–`99.9%` `SLP_S0` residency** on cold sleep AND **`97.5%+` / `99.5%` halt-window** after dual-port hot-unplug with `S0ixStandby`)
 - **Native macOS System Information (`SPThunderboltDataType`)**:
   - Publishes native `IOThunderboltController` / `IOThunderboltSwitchUSB4` / `IOThunderboltPort` topology without triggering `IOThunderboltFamily` conflicts
 - **Kill Switch**:
@@ -90,3 +91,4 @@ Only **two PCI ID locations** need to be updated (plus an optional cosmetic name
 - **SW CM only**: Legacy discrete controllers locked in Firmware Connection Manager (ICM) mode (e.g. Alpine Ridge / Titan Ridge) are not supported.
 - **Safety tip**: Always keep `-lnlusb4_off` handy in OpenCore boot-args when testing on new hardware, and always inject via OpenCore EFI rather than `kmutil load`.
 <img width="820" height="602" alt="Snipaste_2026-12-12_19-20-34" src="https://github.com/user-attachments/assets/98759d56-d183-4575-80e5-f84c5f0178c0" />
+<img width="517" height="102" alt="Snipaste_2026-12-12_20-04-07" src="https://github.com/user-attachments/assets/9d1fddd7-812f-4eca-bfff-21cde795149a" />
