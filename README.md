@@ -32,6 +32,21 @@
 | **Wi-Fi & Bluetooth** | Intel Wi-Fi 7 BE200 | ✅ Native macOS Wi-Fi menu (5GHz 867 Mbps) + Bluetooth `2.4.0` working |
 | **USB / TB4 / Battery** | Dual Type-C USB4 (`8086:a833`) / LNL XHCI | ✅ **`LNLUSB4.kext` v0.7.0** native dual-port **40 Gbps PCIe tunneling**, hot-plug, **cold-boot/reboot without replugging**, **pure MSI event-driven low-power mode**, S0ix sleep/wake & System Information reporting; USB/docking, Android USB tethering & battery working |
 
+<details>
+<summary>📸 <b>Screenshots (About This Mac / Arc 130V / 120Hz HiDPI / Thunderbolt 4)</b></summary>
+<br>
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/01-about-videoproc.jpg" width="420" alt="About This Mac & VideoProc"/><br><sub>About This Mac & VideoToolbox H.264/HEVC</sub></td>
+    <td align="center"><img src="docs/images/02-system-info-arc130v.jpg" width="420" alt="System Information Arc 130V"/><br><sub>Arc 130V Metal 3 & 16 GB VRAM</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/03-display-120hz-brightness.jpg" width="420" alt="Display 120Hz HiDPI"/><br><sub>macOS Display Settings (120Hz & HiDPI)</sub></td>
+    <td align="center"><img src="docs/images/05-thunderbolt-usb4.png" width="420" alt="Thunderbolt / USB4 40 Gb/s"/><br><sub>Thunderbolt / USB4 (40 Gb/s Native Tree)</sub></td>
+  </tr>
+</table>
+</details>
+
 ## 3. Pending Items & Limitations
 
 1. **Deeper `S0i2.2` Idle**: Gated by native `AppleIntelICLUSBXHCI` (`TDM0` is now managed by `LNLUSB4`); `S0i2.1 + DC9` (`~1.0 W`) is finalized for daily use.

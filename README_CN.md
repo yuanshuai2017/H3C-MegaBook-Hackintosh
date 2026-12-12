@@ -32,6 +32,21 @@
 | **无线与蓝牙** | Intel Wi-Fi 7 BE200 | ✅ 原生菜单 Wi-Fi（5GHz 867 Mbps）+ 蓝牙 `2.4.0` 正常使用 |
 | **USB / 雷电 4 / 电池** | 双 Type-C USB4 (`8086:a833`) / LNL XHCI | ✅ **`LNLUSB4.kext` v0.7.0** 原生双口 **40 Gbps PCIe 隧道** + 热插拔 + **冷启动/重启免拔插** + **纯 MSI 事件驱动低功耗模式** + S0ix 休眠 +「系统信息 → 雷雳/USB4」原生显示；USB/扩展坞、Android USB 网络共享、电池状态正常 |
 
+<details>
+<summary>📸 <b>查看实机截图（关于本机 / Arc 130V / 120Hz HiDPI / 雷雳4 40 Gb/s）</b></summary>
+<br>
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/01-about-videoproc.jpg" width="420" alt="关于本机与 VideoProc 硬解硬编"/><br><sub>关于本机与 VideoToolbox H.264/HEVC 硬件加速</sub></td>
+    <td align="center"><img src="docs/images/02-system-info-arc130v.jpg" width="420" alt="系统信息 Arc 130V"/><br><sub>Intel Arc 130V（Metal 3 / 16 GB 显存）</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/03-display-120hz-brightness.jpg" width="420" alt="120Hz 显示器与 HiDPI"/><br><sub>显示器设置（120Hz 高刷与 Retina HiDPI）</sub></td>
+    <td align="center"><img src="docs/images/05-thunderbolt-usb4.png" width="420" alt="雷雳 / USB4 40 Gb/s"/><br><sub>「系统信息 → 雷雳/USB4」（40 Gb/s 原生识别）</sub></td>
+  </tr>
+</table>
+</details>
+
 ## 3. 待实现与已知限制
 
 1. **`S0i2.2` 更深层待机**：受限于原生 `AppleIntelICLUSBXHCI`（`TDM0` 已由 `LNLUSB4` 接管），当前 `S0i2.1 + DC9`（`~1.0 W`）为日常最稳方案。
