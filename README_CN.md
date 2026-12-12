@@ -35,7 +35,7 @@
 ## 3. 待实现与已知限制
 
 1. **`S0i2.2` 更深层待机**：受限于原生 `AppleIntelICLUSBXHCI`（`TDM0` 已由 `LNLUSB4` 接管），当前 `S0i2.1 + DC9`（`~1.0 W`）为日常最稳方案。
-2. **近期回归与功能扩展**：`VoodooUSBPTP v2.0.0` 重启终验、顶排特殊键映射（`F1`/`F11`/`F12`/闪电键），以及按需扩展 USB4 内部 DP 隧道 / XDomain / 菊花链（当前物理 Type-C DP Alt Mode 不受影响）。
+2. **近期扩展规划**：顶排特殊键映射（`F1`/`F11`/`F12`/闪电键），以及按需扩展 USB4 内部 DP 隧道 / XDomain / 菊花链（当前物理 Type-C DP Alt Mode 不受影响）。
 3. **隔空投送**：`AirportItlwm` 暂不支持 AirDrop / AWDL。
 
 ## 4. 快速使用指南
@@ -59,11 +59,11 @@
 ## 5. 目录结构、独立源码仓与专题文档
 
 - **目录结构**：[`EFI/`](EFI/)（OpenCore 引导与内核 kext）· [`kexts-and-tools/`](kexts-and-tools/)（系统卷驱动/GPU 插件/HAL 包/工具）· [`scripts/`](scripts/)（安装与诊断脚本）· [`docs/`](docs/)（各模块详细文档与补丁）
-- **核显 & HybridPM**：[`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)（上游：[`yusufklncc/intel-gpu-macos-driver`](https://github.com/yusufklncc/intel-gpu-macos-driver)）· [`yuanshuai2017/universal-macos-hidpi`](https://github.com/yuanshuai2017/universal-macos-hidpi) — [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md)
+- **核显 & HybridPM**：[`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)（上游：[`yusufklncc/intel-gpu-macos-driver`](https://github.com/yusufklncc/intel-gpu-macos-driver)；分支：`lnl-130v-typec-display` / `lnl-130v-rotate-backlight` / `lnl-130v-hybridpm-auto`）· [`yuanshuai2017/universal-macos-hidpi`](https://github.com/yuanshuai2017/universal-macos-hidpi) — [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md)
 - **传感器、触摸屏与旋转**：[`yuanshuai2017/LnlI2CSensors-macOS`](https://github.com/yuanshuai2017/LnlI2CSensors-macOS) — [`docs/sensors/PROGRESS-sensors-and-rotation.md`](docs/sensors/PROGRESS-sensors-and-rotation.md)
 - **S0 睡眠唤醒**：[`docs/sleep/STATUS.md`](docs/sleep/STATUS.md) · [`docs/sleep/acpi/`](docs/sleep/acpi/)
-- **雷电 4 / USB4**：[`docs/thunderbolt/STATUS.md`](docs/thunderbolt/STATUS.md) · [`kexts-and-tools/LNLUSB4-src/`](kexts-and-tools/LNLUSB4-src/)
+- **雷电 4 / USB4**：[`yuanshuai2017/LNLUSB4`](https://github.com/yuanshuai2017/LNLUSB4) — [`docs/thunderbolt/STATUS.md`](docs/thunderbolt/STATUS.md) · [`kexts-and-tools/LNLUSB4-src/`](kexts-and-tools/LNLUSB4-src/)
 - **板载音频 (ALC897)**：[`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC) — [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)
-- **磁吸键盘 & 触控板**：[`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) — [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md)
+- **磁吸键盘 & 触控板**：[`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) — [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md) · [`VoodooUSBPTP_CN.md`](docs/VoodooUSBPTP_CN.md)
 - **BE200 Wi-Fi 7 & 蓝牙**：[`Ersiter/Eric-AirportItlwm`](https://github.com/Ersiter/Eric-AirportItlwm) — [`docs/be200/STATUS.md`](docs/be200/STATUS.md)
 - **致谢**：[Acidanthera](https://github.com/acidanthera) · `S0ixStandby` · `SimpleHDA`

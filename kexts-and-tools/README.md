@@ -11,7 +11,7 @@
 | `Library/Extensions/NMXAGDC.kext` | `lnl-130v` | AGDC 桥接与 Pipe Gamma |
 | `Library/GPUBundles/NVMTLDriverLib.bundle` | `lnl-130v-typec-display @ 1be858e` | Metal 用户态插件、`NVMTLDriver`（动画优化/Safari `nvmtl_companion`/共享+私有 `Flat-CCS`/多屏 128 槽 `g_ws_surf` 同步修复）与 `libnvmtl_translate.dylib`（WebGL2 `PCFShadowMap` 修复；**已排除超过 100 MB 的 `libLLVM.dylib`**） |
 | `Library/GPUBundles/nvmtl/` | `lnl-130v` | Mesa ANV Vulkan (`libvulkan_intel.dylib`, `intel_icd.json`) 及 VideoToolbox 硬解/硬编插件 (`libintelxeav1dec.dylib`, `libintelxevenc.dylib`, `libavcodec.63.dylib`, `libavutil.61.dylib`) |
-| `LNLUSB4-src/` | `LNLUSB4 v0.7.0` | 自研 Lunar Lake 雷电 4 / USB4 SW CM 内核驱动源码、双语文档与 Makefile（双口 40 Gbps PCIe 隧道、热插拔、§6.9 冷/热启免拔插复位、**纯 MSI 事件驱动低功耗模式**、S0ix 休眠与原生系统信息显示；编译产物已集成在 `EFI/OC/Kexts/LNLUSB4.kext`） |
+| `LNLUSB4-src/` | [`yuanshuai2017/LNLUSB4`](https://github.com/yuanshuai2017/LNLUSB4) (`v0.7.0` @ `429a526`) | 自研 Lunar Lake 雷电 4 / USB4 SW CM 内核驱动源码、双语文档与 Makefile（双口 40 Gbps PCIe 隧道、热插拔、§6.9 冷/热启免拔插复位、**纯 MSI 事件驱动低功耗模式**、S0ix 休眠与原生系统信息显示；编译产物已集成在 `EFI/OC/Kexts/LNLUSB4.kext`） |
 | `SimpleHDA-HAL-1.0.2.pkg` | `SimpleHDA v1.0.2` | macOS 26 Tahoe CoreAudio HAL 音频恢复安装包 |
 | `BlueToolFixup-2.7.5-Release.zip` | `Eric-BlueToolFixup v2.7.5` | BE200 / AirPods FastConnect 蓝牙协议栈修复归档 |
 | `IntelBluetooth-v2.4.0.zip` | `OpenIntelWireless v2.4.0` | `IntelBluetoothFirmware` + `IntelBTPatcher` 原始归档 |

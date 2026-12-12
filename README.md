@@ -35,7 +35,7 @@
 ## 3. Pending Items & Limitations
 
 1. **Deeper `S0i2.2` Idle**: Gated by native `AppleIntelICLUSBXHCI` (`TDM0` is now managed by `LNLUSB4`); `S0i2.1 + DC9` (`~1.0 W`) is finalized for daily use.
-2. **Validation & Extensions**: Final reboot stability check for `VoodooUSBPTP v2.0.0`, extra top-row key mappings (`F1`/`F11`/`F12`/lightning), and optional USB4 DP tunneling / XDomain / daisy-chaining (`Depth >= 2`; physical Type-C DP Alt Mode is unaffected).
+2. **Validation & Extensions**: Extra top-row key mappings (`F1`/`F11`/`F12`/lightning), and optional USB4 DP tunneling / XDomain / daisy-chaining (`Depth >= 2`; physical Type-C DP Alt Mode is unaffected).
 3. **Continuity**: AirDrop / AWDL is not supported by `AirportItlwm`.
 
 ## 4. Quick Start
@@ -53,11 +53,11 @@
 ## 5. Repository Layout, Source Repos & Docs
 
 - **Layout**: [`EFI/`](EFI/) (OpenCore & kernel kexts) · [`kexts-and-tools/`](kexts-and-tools/) (`/Library` payloads, HAL pkg, tools) · [`scripts/`](scripts/) (install & diagnostic scripts) · [`docs/`](docs/) (subsystem docs & patches)
-- **GPU & HybridPM**: [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) (upstream: [`yusufklncc/intel-gpu-macos-driver`](https://github.com/yusufklncc/intel-gpu-macos-driver)) · [`yuanshuai2017/universal-macos-hidpi`](https://github.com/yuanshuai2017/universal-macos-hidpi) — [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md)
+- **GPU & HybridPM**: [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) (upstream: [`yusufklncc/intel-gpu-macos-driver`](https://github.com/yusufklncc/intel-gpu-macos-driver); branches: `lnl-130v-typec-display` / `lnl-130v-rotate-backlight` / `lnl-130v-hybridpm-auto`) · [`yuanshuai2017/universal-macos-hidpi`](https://github.com/yuanshuai2017/universal-macos-hidpi) — [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md)
 - **Sensors, Touch & Rotation**: [`yuanshuai2017/LnlI2CSensors-macOS`](https://github.com/yuanshuai2017/LnlI2CSensors-macOS) — [`docs/sensors/PROGRESS-sensors-and-rotation.md`](docs/sensors/PROGRESS-sensors-and-rotation.md)
 - **S0 Deep Idle Sleep**: [`docs/sleep/STATUS.md`](docs/sleep/STATUS.md) · [`docs/sleep/acpi/`](docs/sleep/acpi/)
-- **Thunderbolt 4 / USB4**: [`docs/thunderbolt/STATUS.md`](docs/thunderbolt/STATUS.md) · [`kexts-and-tools/LNLUSB4-src/`](kexts-and-tools/LNLUSB4-src/)
+- **Thunderbolt 4 / USB4**: [`yuanshuai2017/LNLUSB4`](https://github.com/yuanshuai2017/LNLUSB4) — [`docs/thunderbolt/STATUS.md`](docs/thunderbolt/STATUS.md) · [`kexts-and-tools/LNLUSB4-src/`](kexts-and-tools/LNLUSB4-src/)
 - **Onboard Audio (ALC897)**: [`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC) — [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)
-- **Keyboard & Trackpad**: [`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) — [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md)
+- **Keyboard & Trackpad**: [`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) — [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md) · [`VoodooUSBPTP_CN.md`](docs/VoodooUSBPTP_CN.md)
 - **BE200 Wi-Fi 7 & Bluetooth**: [`Ersiter/Eric-AirportItlwm`](https://github.com/Ersiter/Eric-AirportItlwm) — [`docs/be200/STATUS.md`](docs/be200/STATUS.md)
 - **Credits**: [Acidanthera](https://github.com/acidanthera) · `S0ixStandby` · `SimpleHDA`
