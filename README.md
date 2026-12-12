@@ -19,7 +19,7 @@
 | **整机机型** | H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`） |
 | **处理器 / 内存** | Intel Core Ultra 5 228V（Lunar Lake `0xBD`，4P+4LP-E）/ 32 GB LPDDR5X-8533 |
 | **系统与引导** | macOS 26.7.3 Tahoe（`Darwin 25.6.0`）· OpenCore `1.0.9`（RELEASE） · SMBIOS `MacBookPro16,2` |
-| **驱动版本** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB`（`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`）· `HybridPM` `0.1.10` · `AppleALC` `1.9.9` + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `S0ixStandby` `0.6.22` |
+| **驱动版本** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB`（`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`）· `HybridPM` `0.1.10` · `AppleALC` `1.9.9` + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `LNLUSB4` `0.6.1` · `S0ixStandby` `0.6.22` |
 
 ### 2. 硬件支持与已实现功能
 
@@ -34,12 +34,12 @@
 | **声卡与麦克风** | Intel LNL + Realtek ALC897 | ✅ 四扬声器 + 内置麦（Layout `26` 内置原厂 EQ + 开机/睡眠防爆音 EAPD 时序） |
 | **键盘与触控板** | 原装磁吸键盘（`0x1c4f:0x0086`） | ✅ `VoodooUSBPTP v2.0.0` 四指手势 + 顶排功能键 + 侧边物理音量键（直连 USB 接口避免重连掉触控板） |
 | **无线与蓝牙** | Intel Wi-Fi 7 BE200 | ✅ 原生菜单 Wi-Fi（5GHz 867 Mbps）+ 蓝牙 `2.4.0` 正常使用 |
-| **USB / 电池** | LNL XHCI / 电池管理 | ✅ USB/拓展坞、Android USB 网络共享、电量与充放电状态正常 |
+| **USB / 雷电 4 / 电池** | 双 Type-C USB4 (`8086:a833`) / LNL XHCI | ✅ **`LNLUSB4.kext` v0.6.1** 原生双口 **40 Gbps PCIe 隧道** + 热插拔 + S0ix 休眠 +「系统信息 → 雷雳/USB4」原生显示；USB/扩展坞、Android USB 网络共享、电池状态正常 |
 
 ### 3. 待实现与已知限制
 
-1. **`S0i2.2` 更深层待机**：受限于原生 `AppleIntelICLUSBXHCI` 与缺少 LNL 雷电4 / USB4 (`TDM0`) 驱动，当前 `S0i2.1 + DC9`（`~1.0 W`）为日常最稳方案。
-2. **近期回归与键位微调**：`VoodooUSBPTP v2.0.0` 重启终验、`IntelXeFB-rotate v8` 长时睡眠复测，以及部分顶排特殊键映射（`F1`/`F11`/`F12`/闪电键）。
+1. **`S0i2.2` 更深层待机**：受限于原生 `AppleIntelICLUSBXHCI`（`TDM0` 已由 `LNLUSB4` 接管），当前 `S0i2.1 + DC9`（`~1.0 W`）为日常最稳方案。
+2. **近期回归与功能扩展**：`VoodooUSBPTP v2.0.0` / `LNLUSB4 v0.6.1` 显示微调重启验收、顶排特殊键映射（`F1`/`F11`/`F12`/闪电键），以及按需扩展 USB4 内部 DP 隧道 / XDomain / 菊花链（当前物理 Type-C DP Alt Mode 不受影响）。
 3. **隔空投送**：`AirportItlwm` 暂不支持 AirDrop / AWDL。
 
 ### 4. 快速使用指南
@@ -66,6 +66,7 @@
 - **核显 & HybridPM**：[`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) · [`yuanshuai2017/universal-macos-hidpi`](https://github.com/yuanshuai2017/universal-macos-hidpi) — [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md)
 - **传感器、触摸屏与旋转**：[`yuanshuai2017/LnlI2CSensors-macOS`](https://github.com/yuanshuai2017/LnlI2CSensors-macOS) — [`docs/sensors/PROGRESS-sensors-and-rotation.md`](docs/sensors/PROGRESS-sensors-and-rotation.md)
 - **S0 睡眠唤醒**：[`docs/sleep/STATUS.md`](docs/sleep/STATUS.md) · [`docs/sleep/acpi/`](docs/sleep/acpi/)
+- **雷电 4 / USB4**：[`docs/thunderbolt/STATUS.md`](docs/thunderbolt/STATUS.md) · [`kexts-and-tools/LNLUSB4-src/`](kexts-and-tools/LNLUSB4-src/)
 - **板载音频 (ALC897)**：[`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC) — [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)
 - **磁吸键盘 & 触控板**：[`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) — [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md)
 - **BE200 Wi-Fi 7 & 蓝牙**：[`Ersiter/Eric-AirportItlwm`](https://github.com/Ersiter/Eric-AirportItlwm) — [`docs/be200/STATUS.md`](docs/be200/STATUS.md)
@@ -87,7 +88,7 @@
 | **Laptop** | H3C MegaBook 14 (`SU V2.0`, Insyde BIOS `V500R001B01D019`) |
 | **CPU / RAM** | Intel Core Ultra 5 228V (Lunar Lake `0xBD`, 4P+4LP-E) / 32 GB LPDDR5X-8533 |
 | **OS & Bootloader** | macOS 26.7.3 Tahoe (`Darwin 25.6.0`) · OpenCore `1.0.9` (RELEASE) · SMBIOS `MacBookPro16,2` |
-| **Core Drivers** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB` (`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`) · `HybridPM` `0.1.10` · `AppleALC` `1.9.9` + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `S0ixStandby` `0.6.22` |
+| **Core Drivers** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB` (`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`) · `HybridPM` `0.1.10` · `AppleALC` `1.9.9` + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `LNLUSB4` `0.6.1` · `S0ixStandby` `0.6.22` |
 
 ### 2. Hardware & Implemented Features
 
@@ -102,12 +103,12 @@
 | **Audio** | Intel LNL + Realtek ALC897 | ✅ Quad speakers + internal mic (Layout `26` factory APO EQ + anti-pop EAPD boot/sleep/wake sequencing) |
 | **Keyboard / Trackpad** | Magnetic USB Keyboard (`0x1c4f:0x0086`) | ✅ `VoodooUSBPTP v2.0.0` 4-finger gestures + top-row media keys + side volume keys (direct `IOUSBHostInterface` attach) |
 | **Wi-Fi & Bluetooth** | Intel Wi-Fi 7 BE200 | ✅ Native macOS Wi-Fi menu (5GHz 867 Mbps) + Bluetooth `2.4.0` working |
-| **USB & Battery** | LNL XHCI / Smart Battery | ✅ USB/docking, Android USB tethering, battery percentage & charging status working |
+| **USB / TB4 / Battery** | Dual Type-C USB4 (`8086:a833`) / LNL XHCI | ✅ **`LNLUSB4.kext` v0.6.1** native dual-port **40 Gbps PCIe tunneling**, hot-plug, S0ix sleep/wake & System Information Thunderbolt/USB4 reporting; USB/docking, Android USB tethering & battery working |
 
 ### 3. Pending Items & Limitations
 
-1. **Deeper `S0i2.2` Idle**: Gated by native `AppleIntelICLUSBXHCI` and missing LNL Thunderbolt 4 / USB4 (`TDM0`) support; `S0i2.1 + DC9` (`~1.0 W`) is finalized for daily use.
-2. **Validation & Key Mapping**: Final reboot stability check for `VoodooUSBPTP v2.0.0`, long-soak sleep check for `IntelXeFB-rotate v8`, and extra top-row key mappings (`F1`/`F11`/`F12`/lightning).
+1. **Deeper `S0i2.2` Idle**: Gated by native `AppleIntelICLUSBXHCI` (`TDM0` is now managed by `LNLUSB4`); `S0i2.1 + DC9` (`~1.0 W`) is finalized for daily use.
+2. **Validation & Extensions**: Final reboot verification for `VoodooUSBPTP v2.0.0` and `LNLUSB4 v0.6.1` display tweaks, extra top-row key mappings (`F1`/`F11`/`F12`/lightning), and optional USB4 DP tunneling / XDomain / daisy-chaining (`Depth >= 2`; physical Type-C DP Alt Mode is unaffected).
 3. **Continuity**: AirDrop / AWDL is not supported by `AirportItlwm`.
 
 ### 4. Quick Start
@@ -125,4 +126,4 @@
 ### 5. Source Repos, Docs & Acknowledgements
 
 - **Upstream & Subprojects**: [`yusufklncc/intel-gpu-macos-driver`](https://github.com/yusufklncc/intel-gpu-macos-driver) (fork: [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)) · [`universal-macos-hidpi`](https://github.com/yuanshuai2017/universal-macos-hidpi) · [`LnlI2CSensors-macOS`](https://github.com/yuanshuai2017/LnlI2CSensors-macOS) · [`VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) · [`AppleALC`](https://github.com/yuanshuai2017/AppleALC) · [`Eric-AirportItlwm`](https://github.com/Ersiter/Eric-AirportItlwm) · [Acidanthera](https://github.com/acidanthera) · `S0ixStandby` · `SimpleHDA`
-- **Repository Layout**: [`EFI/`](EFI/) · [`kexts-and-tools/`](kexts-and-tools/) · [`scripts/`](scripts/) · [`docs/`](docs/)
+- **Repository Layout**: [`EFI/`](EFI/) · [`kexts-and-tools/`](kexts-and-tools/) ([`LNLUSB4-src/`](kexts-and-tools/LNLUSB4-src/)) · [`scripts/`](scripts/) · [`docs/`](docs/) ([`thunderbolt/STATUS.md`](docs/thunderbolt/STATUS.md))

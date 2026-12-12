@@ -1,0 +1,81 @@
+# 雷电 4 / USB4 线进度状态（H3C MegaBook 14）
+
+> **最后更新**：2026-12-12  
+> **适用基线**：macOS 26.7.3 Tahoe（`Darwin 25.6.0`），OpenCore 1.0.8，SMBIOS `MacBookPro16,2`  
+> **说明**：本文件供总仓 `H3C-MegaBook-Hackintosh` 按 `SYNC_GUIDE.md` 读取汇总，本模块未直接修改或推送总仓，也未触碰任何 macOS 系统目录 / AuxKC。
+
+---
+
+## 1. 当前状态与已完成功能
+
+- **整体状态**：✅ **原生 USB4 / 雷电 4 双口 40 Gbps PCIe 隧道 + 热插拔 + S0ix 睡眠/唤醒 + macOS「系统信息 → 雷雳/USB4」原生显示全部打通**（当前已部署版本 `LNLUSB4.kext v0.6.1`，其中 `v0.6.0` 已开机实机验证原生显示，最新 `v0.6.1` 显示细节打磨待下次重启顺便验收）
+- **硬件对象**：
+  - Intel Lunar Lake-M 集成 Thunderbolt 4 / USB4 Native Host Interface（NHI）：`TDM0@D,2`（PCI `8086:a833`，Class `0c0340`，Host Router `8087:a000`，USB4 v2 `ver=0x20`，13 端口）
+  - 两个全功能 Type-C 雷电 4 接口：
+    - **Port 1（插孔 1）**：Lane 0/1（Host Port 1/2）↔ `PCIE_DOWN`（Host Port 8）↔ PCIe Root Port `TRP0@7`（`8086:a84e`）
+    - **Port 2（插孔 2）**：Lane 0/1（Host Port 3/4）↔ `PCIE_DOWN`（Host Port 9）↔ PCIe Root Port `TRP1@7,1`（`8086:a84f`）
+  - 实机测试外设：麦沃（MAIWO）`ASM2464PD` USB4 硬盘盒（`174c:2463`，USB4 v2 `ver=0x20`）+ SK hynix 128 GB M.2 NVMe SSD（`1c5c:1327`，`HFB1M8MQ331C0MR`）
+
+### ✅ 核心成果（从零编写原生内核驱动 `LNLUSB4.kext`）
+
+1. **Stage 1–2：Lunar Lake NHI 软件连接管理器（SW CM）接管（`v0.1.0` → `v0.3.2`）**
+   - 完整实现并验证 Lunar Lake-M 无固件 ICM 模式下的原生软件接管时序（**无需修改 `SSDT-XOSI.aml` 或 DSDT**）：
+     1. 评估 `TDM0._PS0` 唤醒 NHI；
+     2. 评估 Platform-Wide `\_SB._OSC`（`0811B06E-4A27-44F9-8D60-3CBBC22E7B48`，`Query=1 → Query=0`，`BIT(1)|BIT(2)|BIT(18)`）；
+     3. 评估 USB4 `\_SB._OSC`（`23A0D13A-26AB-486C-9C5F-0FFA525A575A`，`Query=1 → Query=0`，`ctrl=0x0f`），获得 BIOS 完整 USB3 + DP + PCIe + XDomain 原生控制权；
+     4. 等待 PMC/IOM 固件移交（`100 ms`）→ 置位 `ForcePower`（`VS_CAP_22 |= BIT(1) | (0x22 << 24)`）→ 配置 `LTR`（`VS_CAP_15`）；
+     5. 初始化 Control Ring 0（32-bit 对齐 MMIO doorbell、`RX_OPT4 = 0xffffffff`、`TX/RX_OPT0 = ENABLE | RAW`、`SOF=0 / EOF=PDF`、CRC-32C 校验与 MSI 中断 + 热插拔事件 ACK）。
+
+2. **Stage 3–4：40 Gbps 双通道绑定 + 双向 PCIe 隧道 + 双口热插拔（`v0.4.0` → `v0.5.0`）**
+   - 自动解锁 Host 下行 Lane 0（清除 `ADP_CS_4_LCK`），完成下游 Router 配置（`ROUTER_CS_1..4`、`PTO|UTO|CV`、等待 `RR`/`CR`）；
+   - 自动启用 **Dual-Lane Bonding（40 Gbps，Gen3 20 Gbps × 2）**；
+   - 编程 4 条 `HopID = 8` 双向 PCIe 转发路径（`cred = 32/32`）并按规范顺序启用 `PCIE_UP` → `PCIE_DOWN`；
+   - **修复双口切换 `IOPCIFamily` 总线号残留冲突（`v0.5.0`）**：实现 `discoverTRPBridges()` + `shrinkEmptyTRPSubordinate()`，在激活新端口 PCIe 隧道前自动收缩空置兄弟 TRP 的陈旧硬件 `Subordinate Bus` 寄存器，彻底解决拔掉 Port 1 再插 Port 2 时无反应的问题；
+   - **实机验证**：Port 1（`TRP0`）与 Port 2（`TRP1`）均原生识别 `IONVMeController`（`PCI-Express`、`Link Width: x4`、`Link Speed: 8.0 GT/s`，TRIM 与 S.M.A.R.T. 正常），热插拔/反复换口均稳定；实测 `dd if=/dev/rdisk2 of=/dev/null bs=4m count=512` 单队列连续读取 `694 MB/s`（受限于所装 128 GB OEM 盘本身规格）。
+
+3. **Stage 5：S0ix 睡眠/唤醒生命周期（`v0.5.0`）**
+   - 接入 `PMinit()` / `joinPMtree()` / `registerPowerDriver()` / `setPowerState()`：休眠前有序拆除 PCIe 隧道、停用 Control Ring 0 并释放 `ForcePower`；唤醒后自动重新执行 `_PS0` / `_OSC` / `ForcePower` / `LTR` / Ring 重建与外设重枚举。
+   - 实机排查确认休眠偶发 panic 为既有 `VoodooUSBPTP`（`hookedDidTerminate`）问题，与 `LNLUSB4` 无关。
+
+4. **Stage 6：原生 macOS「系统信息 → 雷雳/USB4」显示（`v0.6.0` → `v0.6.1`）**
+   - 逆向分析 macOS 26 `SPThunderboltReporter` 并确认本机未加载 `IOThunderboltFamily`（零类名冲突），在不触发任何系统雷电驱动加载的前提下（仅 `IOThunderboltController` 与 `Depth=0` 的 `IOThunderboltSwitchUSB4` 调用 `registerService()`，其余子节点仅挂载于 `gIOServicePlane`），发布原生 IORegistry 节点树：
+     - `IOThunderboltController`（`Generation`、`Domain UUID`）
+     - `IOThunderboltLocalNode`（提供 `Domain UUID`）
+     - `IOThunderboltSwitchUSB4 : IOThunderboltSwitchOS : IOThunderboltSwitch`（`Thunderbolt Version = 0x20`，显示为原生 **雷雳/USB4 总线** 与 **USB4** 模式，读取硬件 `ROUTER_CS_7..8` 64-bit `UID`）
+     - `IOThunderboltPort`（按插孔实时反映连接状态与协商速率 `40 Gb/s`，热插拔动态增删下游设备节点）
+   - **`v0.6.0` 已实机验证**：`system_profiler SPThunderboltDataType` 与「系统报告 → 雷雳/USB4」原生显示主控与 `ASM2464PD USB4 NVMe Enclosure`（`Mode: USB4`，`40 Gb/s`），且 `IntelXe` 核显完全不受影响；
+   - **`v0.6.1`（已编译并部署至 EFI，待重启验收）**：修正 `ROUTER_CS_7/8` 64 位 UID 高低字顺序（去掉总线名多余的 `6`）、补齐 `Domain UUID` 显示位置、合并双通道重复端口条目、优化 `Link Status` 为 `0x101` 且空口显示 `最高 40 Gb/s`。
+
+### ⚠️ 已知问题 / 后续规划
+
+- **`v0.6.1` 待重启验收**：目前系统正在运行已验证的 `v0.6.0`，`v0.6.1` 已部署到 EFI，下次重启后跑一次 `system_profiler SPThunderboltDataType` 确认显示微调生效即可；
+- **当前已实现协议**：原生 USB4 链路管理 + 40 Gbps 双通道绑定 + 双向 PCIe 隧道 + 热插拔 + 睡眠唤醒 + 系统信息原生展示；
+- **未实现（按需后续扩展）**：USB4 内部 DisplayPort 隧道（注：本机 Type-C DP Alt Mode 走独立物理通道不受影响）、USB4 XDomain（雷电网络/点对点）及多级菊花链（`Depth >= 2`）。
+
+---
+
+## 2. 本次涉及的 EFI 改动概述
+
+- **新增驱动**：`/Volumes/OC/EFI/OC/Kexts/LNLUSB4.kext`（Bundle ID：`io.github.megabook.LNLUSB4`，版本 `0.6.1`，二进制 SHA-256 前 12 位：`e0c3e658822f`）。
+- **`EFI/OC/config.plist`**：
+  - `Kernel -> Add`：新增并启用 `LNLUSB4.kext`（无外部第三方 kext 依赖，仅依赖系统 `IOACPIFamily`、`IOPCIFamily` 及 KPI）；
+  - 其余 `ACPI`（含 `SSDT-XOSI.aml`）、`DeviceProperties`、`NVRAM -> boot-args` **均未改动**；
+  - 接入前 `config.plist` 备份位于 `/Volumes/OC/EFI/OC/config.plist.bak.before_lnlusb4`（同步总仓时按 `SYNC_GUIDE.md` 排除 `*.bak*`）。
+- **紧急关闭开关**：驱动 `probe()` 内置 `-lnlusb4_off` 启动参数，必要时在 `boot-args` 加入即可完全跳过加载。
+- **系统盘零侵入**：全程通过 OpenCore EFI 注入，未执行 `kmutil load`，未修改系统盘或 AuxKC。
+
+---
+
+## 3. 需同步进总仓的源码 / 文档 / 产物路径
+
+- **本线状态文件**：`/Users/yuanshuai/Desktop/thunderbolt/STATUS.md`
+- **自研驱动源码与构建配置**（可整体归档至总仓 `kexts-and-tools/` 或独立仓库）：
+  - `/Users/yuanshuai/Desktop/thunderbolt/USB4Regs.hpp`
+  - `/Users/yuanshuai/Desktop/thunderbolt/TBReportNodes.hpp`
+  - `/Users/yuanshuai/Desktop/thunderbolt/TBReportNodes.cpp`
+  - `/Users/yuanshuai/Desktop/thunderbolt/LNLUSB4.hpp`
+  - `/Users/yuanshuai/Desktop/thunderbolt/LNLUSB4.cpp`
+  - `/Users/yuanshuai/Desktop/thunderbolt/LNLUSB4_info.c`
+  - `/Users/yuanshuai/Desktop/thunderbolt/Info.plist`
+  - `/Users/yuanshuai/Desktop/thunderbolt/Makefile`
+- **编译产物**：`/Users/yuanshuai/Desktop/thunderbolt/build/LNLUSB4.kext`（与真机 `/Volumes/OC/EFI/OC/Kexts/LNLUSB4.kext` 一致，SHA-256 `e0c3e658822f`）

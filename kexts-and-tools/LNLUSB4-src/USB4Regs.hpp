@@ -1,0 +1,250 @@
+#ifndef USB4_REGS_HPP
+#define USB4_REGS_HPP
+
+#include <stdint.h>
+#include <stddef.h>
+
+// Intel Lunar Lake NHI PCI IDs
+#define LNL_PCI_VENDOR_INTEL        0x8086
+#define LNL_PCI_DEVICE_LNL_NHI0     0xa833
+#define LNL_PCI_DEVICE_LNL_NHI1     0xa834
+
+// Intel Ice Lake+ (incl. Lunar Lake) NHI PCI Config Space offsets
+#define NHI_CFG_VS_CAP_9            0xc8    // BIT(31) = FW_READY
+#define NHI_CFG_VS_CAP_10           0xcc
+#define NHI_CFG_VS_CAP_11           0xd0
+#define NHI_CFG_VS_CAP_15           0xe0
+#define NHI_CFG_VS_CAP_16           0xe4
+#define NHI_CFG_VS_CAP_18           0xec
+#define NHI_CFG_VS_CAP_19           0xf0
+#define NHI_CFG_VS_CAP_22           0xfc    // BIT(1) = FORCE_POWER, [31:24] = DMA_DELAY
+
+#define VS_CAP_9_FW_READY           (1U << 31)
+#define VS_CAP_22_FORCE_POWER       (1U << 1)
+#define VS_CAP_22_DMA_DELAY_SHIFT   24
+#define VS_CAP_22_DMA_DELAY_MASK    0xff000000U
+
+// USB4 Host Interface (NHI) BAR0 MMIO register offsets (Linux nhi_regs.h / USB4HI)
+#define NHI_REG_TX_RING_BASE        0x00000 // 16 bytes per ring
+#define NHI_REG_RX_RING_BASE        0x08000 // 16 bytes per ring
+#define NHI_REG_TX_OPTIONS_BASE     0x19800 // 32 bytes per ring
+#define NHI_REG_RX_OPTIONS_BASE     0x29800 // 32 bytes per ring
+#define NHI_REG_RING_NOTIFY_BASE    0x37800 // Clear-on-read notify status (TX, RX, RX-ovf)
+#define NHI_REG_RING_INTERRUPT_BASE 0x38200 // Interrupt mask (TX[0..h-1], RX[h..2h-1])
+#define NHI_REG_INT_THROTTLING_RATE 0x38c00
+#define NHI_REG_HOP_COUNT           0x39640 // [10:0] = hop/ring count, [23:16] = USB4HI version
+#define NHI_REG_DMA_MISC            0x39864 // BIT(2) = INT_AUTO_CLEAR
+#define NHI_REG_RESET               0x39898 // BIT(0) = HRR (USB4 v2+)
+#define NHI_REG_OUTMAIL_CMD         0x3990c // [11:8] = OPMODE
+#define NHI_REG_FW_STS              0x39944 // BIT(31) = NVM_AUTH_DONE
+#define NHI_BAR0_MIN_LEN            0x39a00
+
+#define NHI_REG_HOP_COUNT_MASK      0x000007ffU
+#define NHI_REG_FW_STS_NVM_AUTH     (1U << 31)
+#define NHI_REG_FW_STS_CIO_RESET    (1U << 30)
+#define NHI_REG_FW_STS_ICM_EN_CPU   (1U << 2)
+#define NHI_REG_FW_STS_ICM_EN_INV   (1U << 1)
+#define NHI_REG_FW_STS_ICM_EN       (1U << 0)
+
+// Ring option register flags
+#define NHI_RING_FLAG_ISOCH         (1U << 27)
+#define NHI_RING_FLAG_E2E_FC        (1U << 28)
+#define NHI_RING_FLAG_NO_SNOOP      (1U << 29)
+#define NHI_RING_FLAG_RAW           (1U << 30)
+#define NHI_RING_FLAG_ENABLE        (1U << 31)
+
+// Ring descriptor flags (bits [31:20] of DWORD 2 of ring_desc)
+#define NHI_DESC_FLAG_ISOCH         0x001U
+#define NHI_DESC_FLAG_COMPLETED     0x002U
+#define NHI_DESC_FLAG_POSTED        0x004U
+#define NHI_DESC_FLAG_INTERRUPT     0x008U
+
+// Hardware 16-byte DMA ring descriptor (little-endian in host memory)
+struct __attribute__((packed)) NHIRingDesc {
+    uint64_t phys;
+    uint32_t meta; // [11:0]=length, [15:12]=eof, [19:16]=sof, [31:20]=flags
+    uint32_t time; // write 0
+};
+static_assert(sizeof(NHIRingDesc) == 16, "NHIRingDesc must be 16 bytes");
+
+static inline uint32_t nhiMakeDescMeta(uint32_t length, uint8_t eof, uint8_t sof, uint16_t flags) {
+    return (length & 0xfffU)
+         | ((static_cast<uint32_t>(eof) & 0xfU) << 12)
+         | ((static_cast<uint32_t>(sof) & 0xfU) << 16)
+         | ((static_cast<uint32_t>(flags) & 0xfffU) << 20);
+}
+
+static inline uint32_t nhiDescLength(uint32_t meta) { return meta & 0xfffU; }
+static inline uint8_t  nhiDescEOF(uint32_t meta)    { return static_cast<uint8_t>((meta >> 12) & 0xfU); }
+static inline uint8_t  nhiDescSOF(uint32_t meta)    { return static_cast<uint8_t>((meta >> 16) & 0xfU); }
+static inline uint16_t nhiDescFlags(uint32_t meta)  { return static_cast<uint16_t>((meta >> 20) & 0xfffU); }
+
+// USB4 Router Configuration Space offsets (in dwords)
+#define USB4_ROUTER_CS_0            0x00
+#define USB4_ROUTER_CS_1            0x01
+#define USB4_ROUTER_CS_2            0x02
+#define USB4_ROUTER_CS_3            0x03
+#define USB4_ROUTER_CS_4            0x04
+#define USB4_ROUTER_CS_5            0x05
+#define USB4_ROUTER_CS_6            0x06
+#define USB4_ROUTER_CS_7            0x07
+#define USB4_ROUTER_CS_8            0x08
+
+#define USB4_ROUTER_CS_3_V          (1U << 31)  // Valid / Enabled
+#define USB4_ROUTER_CS_5_CNS        (1U << 23)  // TBT3 Not Supported by CM
+#define USB4_ROUTER_CS_5_PTO        (1U << 24)  // PCIe Tunneling On
+#define USB4_ROUTER_CS_5_UTO        (1U << 25)  // USB3 Tunneling On
+#define USB4_ROUTER_CS_5_HCO        (1U << 26)  // Host Controller On
+#define USB4_ROUTER_CS_5_CV         (1U << 31)  // Configuration Valid
+#define USB4_ROUTER_CS_6_TNS        (1U << 1)   // TBT3 Not Supported
+#define USB4_ROUTER_CS_6_HCI        (1U << 18)  // Host Controller Implemented
+#define USB4_ROUTER_CS_6_RR         (1U << 24)  // Router Ready
+#define USB4_ROUTER_CS_6_CR         (1U << 25)  // Configuration Ready
+
+#define USB4_VERSION_1_0            0x10U
+#define USB4_VERSION_2_0            0x20U
+
+// Adapter Configuration Space offsets & bits
+#define USB4_ADP_CS_4               0x04
+#define USB4_ADP_CS_4_NFC_MASK      0x000003ffU
+#define USB4_ADP_CS_4_TOTAL_SHIFT   20
+#define USB4_ADP_CS_4_TOTAL_MASK    0x3ff00000U
+#define USB4_ADP_CS_4_LCK           (1U << 31)
+
+// Lane Adapter Capability (Cap ID 0x01)
+#define USB4_LANE_ADP_CS_0          0x00
+#define USB4_LANE_ADP_CS_1          0x01
+#define USB4_LANE_TARGET_W_SHIFT    4
+#define USB4_LANE_TARGET_W_MASK     (0x3U << 4)
+#define USB4_LANE_TARGET_W_DUAL     0x3U
+#define USB4_LANE_CS_1_LB           (1U << 15)  // Lane Bonding
+
+// PCIe Protocol Adapter Capability (Cap ID 0x04)
+#define USB4_ADP_PCIE_CS_0          0x00
+#define USB4_ADP_PCIE_CS_0_PE       (1U << 31)  // Path Enable
+
+// PCIe Tunnel HopID & QoS (matches Linux drivers/thunderbolt/tunnel.c)
+#define USB4_PCI_HOPID              8U
+#define USB4_PCI_PRIORITY           3U
+#define USB4_PCI_WEIGHT             1U
+#define USB4_MIN_PCIE_CREDITS       6U
+
+// Build/update Path Configuration Space (TB_CFG_HOPS) 2-DWORD entry
+// DW0: [10:0]=next_hop, [16:11]=out_port, [23:17]=initial_credits, [24]=pmps, [30:25]=0, [31]=enable
+// DW1: [3:0]=weight, [7:4]=0, [10:8]=priority, [11]=drop, [22:12]=counter, [23]=cnt_en,
+//      [24]=ing_fc, [25]=egr_fc, [26]=ing_sb, [27]=egr_sb, [28]=pending, [31:29]=0
+static inline void usb4BuildHopEntry(uint32_t hop[2],
+                                     uint16_t nextHop,
+                                     uint8_t outPort,
+                                     bool enable,
+                                     bool isLaneIngress,
+                                     uint8_t initialCredits,
+                                     bool ingressFc,
+                                     bool egressFc) {
+    uint32_t dw0 = hop[0];
+    uint32_t dw1 = hop[1];
+
+    // Preserve initial_credits on USB4 protocol adapters (per USB4 spec & Linux path.c)
+    uint32_t credits = isLaneIngress ? (static_cast<uint32_t>(initialCredits) & 0x7fU)
+                                     : ((dw0 >> 17) & 0x7fU);
+    dw0 = (static_cast<uint32_t>(nextHop) & 0x7ffU)
+        | ((static_cast<uint32_t>(outPort) & 0x3fU) << 11)
+        | (credits << 17)
+        | (enable ? (1U << 31) : 0U);
+
+    uint32_t ingFcBit = isLaneIngress ? (ingressFc ? (1U << 24) : 0U) : (dw1 & (1U << 24));
+    uint32_t ingSbBit = isLaneIngress ? 0U : (dw1 & (1U << 26));
+    dw1 = (USB4_PCI_WEIGHT & 0xfU)
+        | ((USB4_PCI_PRIORITY & 0x7U) << 8)
+        | ingFcBit
+        | (egressFc ? (1U << 25) : 0U)
+        | ingSbBit;
+
+    hop[0] = dw0;
+    hop[1] = dw1;
+}
+
+// USB4 Control Packet PDF types (enum tb_cfg_pkg_type)
+enum USB4CfgPkgType : uint8_t {
+    kUSB4PkgRead        = 1,
+    kUSB4PkgWrite       = 2,
+    kUSB4PkgError       = 3,
+    kUSB4PkgNotifyAck   = 4,
+    kUSB4PkgEvent       = 5,
+    kUSB4PkgXDomainReq  = 6,
+    kUSB4PkgXDomainResp = 7,
+    kUSB4PkgOverride    = 8,
+    kUSB4PkgReset       = 9,
+    kUSB4PkgIcmEvent    = 10,
+    kUSB4PkgIcmCmd      = 11,
+    kUSB4PkgIcmResp     = 12,
+};
+
+// USB4 Configuration Spaces (enum tb_cfg_space)
+enum USB4CfgSpace : uint8_t {
+    kUSB4SpaceHops      = 0,
+    kUSB4SpacePort      = 1,
+    kUSB4SpaceSwitch    = 2,
+    kUSB4SpaceCounters  = 3,
+};
+
+// USB4 Port / Adapter Types (enum tb_port_type)
+enum USB4PortType : uint32_t {
+    kUSB4PortInactive   = 0x000000,
+    kUSB4PortLane       = 0x000001,
+    kUSB4PortNHI        = 0x000002,
+    kUSB4PortEthernet   = 0x000101,
+    kUSB4PortSATA       = 0x000102,
+    kUSB4PortDPIn       = 0x0e0101,
+    kUSB4PortDPOut      = 0x0e0102,
+    kUSB4PortPCIeDown   = 0x100101,
+    kUSB4PortPCIeUp     = 0x100102,
+    kUSB4PortUSB3Down   = 0x200101,
+    kUSB4PortUSB3Up     = 0x200102,
+};
+
+static inline const char *usb4PortTypeName(uint32_t type) {
+    switch (type) {
+        case kUSB4PortInactive: return "INACTIVE";
+        case kUSB4PortLane:     return "LANE";
+        case kUSB4PortNHI:      return "NHI";
+        case kUSB4PortEthernet: return "ETH";
+        case kUSB4PortSATA:     return "SATA";
+        case kUSB4PortDPIn:     return "DP_IN";
+        case kUSB4PortDPOut:    return "DP_OUT";
+        case kUSB4PortPCIeDown: return "PCIE_DOWN";
+        case kUSB4PortPCIeUp:   return "PCIE_UP";
+        case kUSB4PortUSB3Down: return "USB3_DOWN";
+        case kUSB4PortUSB3Up:   return "USB3_UP";
+        default:                return "OTHER";
+    }
+}
+
+static inline const char *usb4LaneStateName(uint32_t state) {
+    switch (state) {
+        case 0:  return "DISABLED";
+        case 1:  return "TRAINING";
+        case 2:  return "CL0";
+        case 3:  return "TX_CL0s";
+        case 4:  return "RX_CL0s";
+        case 5:  return "CL1";
+        case 6:  return "CL2";
+        case 7:  return "CLd";
+        default: return "UNK";
+    }
+}
+
+// Castagnoli CRC-32C (polynomial 0x82f63b78 reflected), matching Linux ~crc32c(~0, data, len)
+static inline uint32_t usb4Crc32c(const uint8_t *data, size_t len) {
+    uint32_t crc = 0xffffffffU;
+    for (size_t i = 0; i < len; i++) {
+        crc ^= data[i];
+        for (int b = 0; b < 8; b++) {
+            uint32_t mask = -(crc & 1U);
+            crc = (crc >> 1) ^ (0x82f63b78U & mask);
+        }
+    }
+    return ~crc;
+}
+
+#endif // USB4_REGS_HPP
