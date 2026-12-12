@@ -15,7 +15,7 @@
 | **整机机型** | H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`） |
 | **处理器 / 内存** | Intel Core Ultra 5 228V（Lunar Lake `0xBD`，4P+4LP-E）/ 32 GB LPDDR5X-8533 |
 | **系统与引导** | macOS 26.7.3 Tahoe（`Darwin 25.6.0`）· OpenCore `1.0.9`（RELEASE） · SMBIOS `MacBookPro16,2` |
-| **驱动版本** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB`（`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`）· `HybridPM` `0.1.10` · `AppleALC` `1.9.9`（`0a192b2`）+ `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `LNLUSB4` `0.6.4` · `S0ixStandby` `0.6.22` |
+| **驱动版本** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB`（`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`）· `HybridPM` `0.1.10` · `AppleALC` `1.9.9`（`0a192b2`）+ `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `LNLUSB4` `0.7.0` · `S0ixStandby` `0.6.22` |
 
 ## 2. 硬件支持与已实现功能
 
@@ -30,7 +30,7 @@
 | **声卡与麦克风** | Intel LNL + Realtek ALC897 | ✅ 四扬声器 + 内置麦（Layout `26` 原厂 EQ + 防爆音 EAPD 时序 + 根治 `-s0ixd3` 开机 `D3hot → D0` 竞态） |
 | **键盘与触控板** | 原装磁吸键盘（`0x1c4f:0x0086`） | ✅ `VoodooUSBPTP v2.0.0` 四指手势 + 顶排功能键 + 侧边物理音量键（直连 USB 接口避免重连掉触控板） |
 | **无线与蓝牙** | Intel Wi-Fi 7 BE200 | ✅ 原生菜单 Wi-Fi（5GHz 867 Mbps）+ 蓝牙 `2.4.0` 正常使用 |
-| **USB / 雷电 4 / 电池** | 双 Type-C USB4 (`8086:a833`) / LNL XHCI | ✅ **`LNLUSB4.kext` v0.6.4** 原生双口 **40 Gbps PCIe 隧道** + 热插拔 + **冷启动/重启免拔插** + S0ix 休眠 +「系统信息 → 雷雳/USB4」原生显示；USB/扩展坞、Android USB 网络共享、电池状态正常 |
+| **USB / 雷电 4 / 电池** | 双 Type-C USB4 (`8086:a833`) / LNL XHCI | ✅ **`LNLUSB4.kext` v0.7.0** 原生双口 **40 Gbps PCIe 隧道** + 热插拔 + **冷启动/重启免拔插** + **纯 MSI 事件驱动低功耗模式** + S0ix 休眠 +「系统信息 → 雷雳/USB4」原生显示；USB/扩展坞、Android USB 网络共享、电池状态正常 |
 
 ## 3. 待实现与已知限制
 

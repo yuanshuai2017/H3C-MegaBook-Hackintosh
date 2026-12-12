@@ -7,4 +7,4 @@ __private_extern__ kern_return_t (*_realmain)(kmod_info_t *, void *) = 0;
 __private_extern__ kern_return_t (*_antimain)(kmod_info_t *, void *) = 0;
 __private_extern__ int _kext_apple_cc = __APPLE_CC__;
 
-KMOD_EXPLICIT_DECL(io.github.megabook.LNLUSB4, "0.6.4", _start, _stop)
+KMOD_EXPLICIT_DECL(io.github.megabook.LNLUSB4, "0.7.0", _start, _stop)

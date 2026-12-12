@@ -8,7 +8,7 @@
 
 ## 1. 当前状态与已完成功能
 
-- **整体状态**：✅ **原生 USB4 / 雷电 4 双口 40 Gbps PCIe 隧道 + 热插拔 + 冷启动/重启免拔插 + S0ix 睡眠/唤醒 + macOS「系统信息 → 雷雳/USB4」原生显示全部实机验收通过**（最新 `v0.6.4`，已部署至 EFI 并完成插盘重启全链路验证）
+- **整体状态**：✅ **原生 USB4 / 雷电 4 双口 40 Gbps PCIe 隧道 + 热插拔 + 冷启动/重启免拔插 + 纯 MSI 事件驱动低功耗模式 + S0ix 睡眠/唤醒 + macOS「系统信息 → 雷雳/USB4」原生显示全部实机验收通过**（最新 `v0.7.0`，已部署至 EFI 并完成实机验证）
 - **硬件对象**：
   - Intel Lunar Lake-M 集成 Thunderbolt 4 / USB4 Native Host Interface（NHI）：`TDM0@D,2`（PCI `8086:a833`，Class `0c0340`，Host Router `8087:a000`，USB4 v2 `ver=0x20`，13 端口）
   - 两个全功能 Type-C 雷电 4 接口：
@@ -48,12 +48,18 @@
      - 同步解锁 Lane 0/1、修复控制通道 `kUSB4PkgError` 路由匹配，并支持无缝接管 BIOS 预启动已挂载的 PCIe 隧道（避免弹窗「磁盘未正确推出」）；
      - **实机插盘重启验证（`v0.6.4`）**：开机不拔插，Port 2（`P03`）自动经 `Stage4_BootDPR_P03` 唤醒 → 枚举下游路由器（`VID=0x174c DID=0x2463 UID=0x174C3A0E6BC007C0`）→ 建立 40 Gbps 双通道绑定 PCIe 隧道（`bonded=1 cred=32/32`）→ `IONVMeController`（`x4 8.0 GT/s`）与 `SPThunderboltDataType` 原生显示（`ASM2464PD USB4 NVMe Enclosure`、`Mode: USB4`、`Up to 40 Gb/s`）全部一次到位，且 `IntelXe` 核显完全不受影响。
 
+5. **Stage 7：纯 MSI 事件驱动与功耗优化（`v0.7.0`，已实机验收通过）**
+   - 新增硬件级 RX0 中断屏蔽 helper `setRx0InterruptMask()`（同步 `cfgRead`/`cfgWrite` 前直接屏蔽 `NHI_REG_RING_INTERRUPT_BASE` 对应位，结束后执行「drain → 清 `NOTIFY` → 开硬件中断 → 二次 drain」无竞争恢复），彻底消除同步配置读写产生的虚假 MSI；
+   - 取消常驻 2 秒轮询，升级为两阶段自适应状态机：启动/唤醒初期（`boot_settle`）快速完成 `DPR` 恢复与建链，稳态后自动切换为纯 MSI 事件驱动（空闲 `event_driven_idle` 每 60 s 纯内存 `drainRxRing()`、零 DMA/零 MMIO；有设备 `event_driven_active` 每 30 s 无中断健康兜底）；
+   - 将单端口待探测变量升级为多端口位图 `fPendingProbeMask`，拔出同时监听 Lane 0/1，并支持 `TRAINING` 链路自动重试（`300 ms × 6`）；
+   - **实机验证（`v0.7.0`）**：插盘重启至 Port 1（`TRP0`）自动唤醒建链（`bonded=1 cred=32/32`）并正常上报 `SPThunderboltDataType`；运行 2 分钟（`Stage5_WatchdogTicks = 4`）后 `Stage5_PowerMode = "event_driven_active"`，全机累计 `Stage2_IRQ_Count` 仅 **2 次**（对比 `v0.6.4` 每 2 秒 +1 次），稳态零虚假中断。
+
 ### ⚠️ 已知现象 / 后续可选扩展
 
 - **菜单栏 `ExpressCard` 图标（正常现象）**：因外置 NVMe 走原生热插拔 PCIe 根端口（`TRP0/TRP1`），macOS `SystemUIServer` 会自动显示原生 `ExpressCard.menu` 安全弹出图标；不需要时按住 `⌘` 拖出菜单栏即可隐藏；
-- **日常功能均已就绪**：原生 USB4 链路管理 + 40 Gbps 双通道绑定 + 双向 PCIe 隧道 + 双口热插拔/换口 + 冷启动/重启免拔插 + 睡眠唤醒 + 系统信息原生展示；
+- **日常功能均已就绪**：原生 USB4 链路管理 + 40 Gbps 双通道绑定 + 双向 PCIe 隧道 + 双口热插拔/换口 + 冷启动/重启免拔插 + 纯 MSI 低功耗事件驱动 + 睡眠唤醒 + 系统信息原生展示；
 - **后续按需可扩展项（非阻塞）**：
-  - **功耗/轮询精简**：当前运行正常后仍每 2 s 轮询一次 Lane 状态（开销极低），后续可进一步改为纯 MSI 事件驱动 + 低频兜底；
+  - **社区多平台通用化**：内置 Intel 11 代～Arrow Lake 集成 NHI/TRP ID 映射表与 Release 打包；
   - **协议扩展**：USB4 内部 DisplayPort 隧道（本机 Type-C DP Alt Mode 走独立物理通道不受影响）、USB4 XDomain（雷电网络）及多级菊花链（`Depth >= 2`）；
   - **多设备兼容**：外接雷电扩展坞 / PCIe eGPU / USB4 Hub 时再补充多协议与多级拓扑测试。
 
@@ -61,7 +67,7 @@
 
 ## 2. 本次涉及的 EFI 改动概述
 
-- **新增驱动**：`/Volumes/OC/EFI/OC/Kexts/LNLUSB4.kext`（Bundle ID：`io.github.megabook.LNLUSB4`，版本 `0.6.4`，二进制 SHA-256 前 12 位：`a0010a97e9d0`）。
+- **新增驱动**：`/Volumes/OC/EFI/OC/Kexts/LNLUSB4.kext`（Bundle ID：`io.github.megabook.LNLUSB4`，版本 `0.7.0`，二进制 SHA-256 前 12 位：`e846be7e2cb3`）。
 - **`EFI/OC/config.plist`**：
   - `Kernel -> Add`：新增并启用 `LNLUSB4.kext`（无外部第三方 kext 依赖，仅依赖系统 `IOACPIFamily`、`IOPCIFamily` 及 KPI）；
   - 其余 `ACPI`（含 `SSDT-XOSI.aml`）、`DeviceProperties`、`NVRAM -> boot-args` **均未改动**；
@@ -83,4 +89,4 @@
   - `/Users/yuanshuai/Desktop/thunderbolt/LNLUSB4_info.c`
   - `/Users/yuanshuai/Desktop/thunderbolt/Info.plist`
   - `/Users/yuanshuai/Desktop/thunderbolt/Makefile`
-- **编译产物**：`/Users/yuanshuai/Desktop/thunderbolt/build/LNLUSB4.kext`（与真机 `/Volumes/OC/EFI/OC/Kexts/LNLUSB4.kext` 一致，SHA-256 `a0010a97e9d0`）
+- **编译产物**：`/Users/yuanshuai/Desktop/thunderbolt/build/LNLUSB4.kext`（与真机 `/Volumes/OC/EFI/OC/Kexts/LNLUSB4.kext` 一致，SHA-256 `e846be7e2cb3`）

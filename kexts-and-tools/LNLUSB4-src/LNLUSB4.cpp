@@ -67,7 +67,10 @@ bool LNLUSB4::init(OSDictionary *dict) {
     fIrqCount = 0;
     fEventCount = 0;
     fPollRxCount = 0;
-    fPendingProbePort = 0;
+    fPendingProbeMask = 0;
+    fBootSettling = true;
+    fBootSettleTicks = 0;
+    fWatchdogTicks = 0;
     fLastCfgDiag[0] = '\0';
     return true;
 }
@@ -666,16 +669,23 @@ void LNLUSB4::handleAsyncPacket(uint8_t pdf, const uint32_t *beWords, uint32_t w
 
         sendPlugEventAck(route, port, unplug);
         if (route == 0 && port > 0) {
-            USB4PortSlot *slot = findSlotByLanePort(port);
-            if (slot && fHotPlugTimer) {
-                if (!unplug && !slot->tunnelActive) {
-                    fPendingProbePort = slot->lane0Port;
-                    fHotPlugTimer->setTimeoutMS(250);
-                } else if (unplug && slot->tunnelActive && port == slot->lane0Port) {
-                    // Schedule quick poll to cleanly tear down tunnel
-                    fPendingProbePort = slot->lane0Port;
-                    fHotPlugTimer->setTimeoutMS(100);
+            for (uint8_t i = 0; i < fPortCount; i++) {
+                USB4PortSlot *slot = &fPorts[i];
+                if (slot->lane0Port != port && slot->lane1Port != port) {
+                    continue;
                 }
+                if (fHotPlugTimer) {
+                    if (!unplug && !slot->tunnelActive) {
+                        fPendingProbeMask |= (1U << i);
+                        slot->hotPlugRetries = 0;
+                        fHotPlugTimer->setTimeoutMS(250);
+                    } else if (unplug && slot->tunnelActive) {
+                        // Match either lane0 or lane1 unplug event to cleanly tear down tunnel
+                        fPendingProbeMask |= (1U << i);
+                        fHotPlugTimer->setTimeoutMS(100);
+                    }
+                }
+                break;
             }
         }
     } else if (pdf == kUSB4PkgError && wordCount >= 3) {
@@ -2165,6 +2175,9 @@ bool LNLUSB4::setupInterrupts() {
     fPollTimer = IOTimerEventSource::timerEventSource(this, &LNLUSB4::pollTimerFired);
     if (fPollTimer) {
         if (fWorkLoop->addEventSource(fPollTimer) == kIOReturnSuccess) {
+            fBootSettling = true;
+            fBootSettleTicks = 0;
+            setProperty("Stage5_PowerMode", "boot_settle");
             fPollTimer->setTimeoutMS(1500);
         } else {
             OSSafeReleaseNULL(fPollTimer);
@@ -2196,6 +2209,62 @@ void LNLUSB4::enableInterruptsHardware() {
     mask |= (1U << (rxBit % 32U));
     writeMMIO32(regOff, mask);
     publishHexProp("Stage2_RX0_IRQ_Mask", mask, 32);
+}
+
+void LNLUSB4::setRx0InterruptMask(bool enable) {
+    if (!fBar0Base || fHopCount == 0 || fHopCount > 64) {
+        return;
+    }
+    uint32_t rxBit = fHopCount;
+    uint32_t regOff = NHI_REG_RING_INTERRUPT_BASE + (rxBit / 32U) * 4U;
+    uint32_t bitMask = (1U << (rxBit % 32U));
+
+    if (!enable) {
+        // Mask RX0 in hardware FIRST so synchronous cfgRead/cfgWrite never triggers spurious MSIs
+        uint32_t mask = readMMIO32(regOff);
+        mask &= ~bitMask;
+        writeMMIO32(regOff, mask);
+        (void)readMMIO32(regOff); // flush posted MMIO write
+        if (fInterruptSource) {
+            fInterruptSource->disable();
+        }
+        return;
+    }
+
+    // Drain any async event that arrived while masked, clear sync notify bits, then re-enable RX0 IRQ
+    (void)drainRxRing();
+    uint32_t notifyRegs = (31U + 3U * fHopCount) / 32U;
+    for (uint32_t r = 0; r < notifyRegs; r++) {
+        (void)readMMIO32(NHI_REG_RING_NOTIFY_BASE + r * 4);
+    }
+    uint32_t mask = readMMIO32(regOff);
+    mask |= bitMask;
+    writeMMIO32(regOff, mask);
+    if (fInterruptSource) {
+        fInterruptSource->enable();
+    }
+    // Race-free second drain in case a packet arrived between initial drain and hardware unmask
+    (void)drainRxRing();
+}
+
+void LNLUSB4::scheduleWatchdog() {
+    if (!fPollTimer || fBootSettling) {
+        return;
+    }
+    bool anyActive = false;
+    for (uint8_t i = 0; i < fPortCount; i++) {
+        if (fPorts[i].tunnelActive) {
+            anyActive = true;
+            break;
+        }
+    }
+    if (anyActive) {
+        setProperty("Stage5_PowerMode", "event_driven_active");
+        fPollTimer->setTimeoutMS(30000); // 30s active safety watchdog (zero spurious MSI)
+    } else {
+        setProperty("Stage5_PowerMode", "event_driven_idle");
+        fPollTimer->setTimeoutMS(60000); // 60s pure-RAM safety check (zero DMA / zero MMIO)
+    }
 }
 
 void LNLUSB4::teardownInterrupts() {
@@ -2275,50 +2344,59 @@ void LNLUSB4::interruptOccurred(OSObject *owner, IOInterruptEventSource * /*src*
     self->setProperty("Stage2_IRQ_Count", (uint64_t)self->fIrqCount, 32);
 }
 
-void LNLUSB4::hotPlugTimerFired(OSObject *owner, IOTimerEventSource * /*sender*/) {
+void LNLUSB4::hotPlugTimerFired(OSObject *owner, IOTimerEventSource *sender) {
     LNLUSB4 *self = OSDynamicCast(LNLUSB4, owner);
-    if (!self || !self->fRingsStarted || self->fPendingProbePort == 0) {
+    if (!self || !self->fRingsStarted || self->fPendingProbeMask == 0) {
         return;
     }
-    uint8_t port = self->fPendingProbePort;
-    self->fPendingProbePort = 0;
+    uint32_t probeMask = self->fPendingProbeMask;
+    self->fPendingProbeMask = 0;
 
-    USB4PortSlot *slot = self->findSlotByLanePort(port);
-    if (!slot || slot->lane0CapOff == 0) {
-        return;
-    }
+    self->setRx0InterruptMask(false);
 
-    if (self->fInterruptSource) {
-        self->fInterruptSource->disable();
-    }
+    bool needTrainingRetry = false;
+    for (uint8_t i = 0; i < self->fPortCount; i++) {
+        if (!(probeMask & (1U << i))) {
+            continue;
+        }
+        USB4PortSlot *slot = &self->fPorts[i];
+        if (slot->lane0CapOff == 0) {
+            continue;
+        }
+        uint32_t lc[2] = {0};
+        if (self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->lane0CapOff, 2, lc, 150)) {
+            uint8_t state = static_cast<uint8_t>((lc[1] >> 26) & 0xfU);
+            slot->lastLaneState = state;
+            char stKey[32];
+            char stVal[64];
+            snprintf(stKey, sizeof(stKey), "Stage3_Lane_P%02u_State", slot->lane0Port);
+            snprintf(stVal, sizeof(stVal), "%u(%s) spd=%u w=%u",
+                     state, usb4LaneStateName(state),
+                     (lc[1] >> 16) & 0xfU, (lc[1] >> 20) & 0x3fU);
+            self->setProperty(stKey, stVal);
 
-    uint32_t lc[2] = {0};
-    if (self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->lane0CapOff, 2, lc, 150)) {
-        uint8_t state = static_cast<uint8_t>((lc[1] >> 26) & 0xfU);
-        slot->lastLaneState = state;
-        char stKey[32];
-        char stVal[64];
-        snprintf(stKey, sizeof(stKey), "Stage3_Lane_P%02u_State", slot->lane0Port);
-        snprintf(stVal, sizeof(stVal), "%u(%s) spd=%u w=%u",
-                 state, usb4LaneStateName(state),
-                 (lc[1] >> 16) & 0xfU, (lc[1] >> 20) & 0x3fU);
-        self->setProperty(stKey, stVal);
-
-        if (state == 2U && !slot->tunnelActive) {
-            (void)self->bringUpDownstreamPCIe(slot);
-        } else if (state != 2U && slot->tunnelActive) {
-            self->tearDownDownstreamPCIe(slot);
+            if (state == 2U && !slot->tunnelActive) {
+                slot->bootResetDone = true;
+                slot->hotPlugRetries = 0;
+                (void)self->bringUpDownstreamPCIe(slot);
+            } else if (state != 2U && slot->tunnelActive) {
+                slot->hotPlugRetries = 0;
+                self->tearDownDownstreamPCIe(slot);
+            } else if (state == 1U && !slot->tunnelActive && slot->hotPlugRetries < 6) {
+                // Link is still in TRAINING; retry shortly until it settles into CL0 or CLd
+                slot->hotPlugRetries++;
+                self->fPendingProbeMask |= (1U << i);
+                needTrainingRetry = true;
+            }
         }
     }
 
-    // Clear any pending notify status and re-enable MSI
-    uint32_t notifyRegs = (31U + 3U * self->fHopCount) / 32U;
-    for (uint32_t r = 0; r < notifyRegs; r++) {
-        (void)self->readMMIO32(NHI_REG_RING_NOTIFY_BASE + r * 4);
+    self->setRx0InterruptMask(true);
+
+    if (needTrainingRetry && sender) {
+        sender->setTimeoutMS(300);
     }
-    if (self->fInterruptSource) {
-        self->fInterruptSource->enable();
-    }
+    self->scheduleWatchdog();
 }
 
 void LNLUSB4::pollTimerFired(OSObject *owner, IOTimerEventSource *sender) {
@@ -2333,68 +2411,112 @@ void LNLUSB4::pollTimerFired(OSObject *owner, IOTimerEventSource *sender) {
         self->setProperty("Stage3_Poll_RxCaught", (uint64_t)self->fPollRxCount, 32);
     }
 
-    uint32_t nextPollMs = 2000;
-    if (self->fPortCount > 0) {
-        if (self->fInterruptSource) {
-            self->fInterruptSource->disable();
+    // Phase 1: Boot / Post-Wake settlement (one-shot DPR recovery + initial PCIe bring-up)
+    if (self->fBootSettling) {
+        bool needFastFollowup = false;
+        if (self->fPortCount > 0) {
+            self->setRx0InterruptMask(false);
+            for (uint8_t i = 0; i < self->fPortCount; i++) {
+                USB4PortSlot *slot = &self->fPorts[i];
+                if (slot->lane0CapOff == 0) {
+                    continue;
+                }
+                uint32_t lc[2] = {0};
+                if (self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->lane0CapOff, 2, lc, 100)) {
+                    uint8_t state = static_cast<uint8_t>((lc[1] >> 26) & 0xfU);
+                    if (state != 2U && !slot->tunnelActive && !slot->bootResetDone && slot->usb4CapOff != 0) {
+                        slot->bootResetDone = true;
+                        uint32_t pre18 = 0, pre19 = 0, post18 = 0, post19 = 0;
+                        (void)self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_18, 1, &pre18, 120);
+                        (void)self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_19, 1, &pre19, 120);
+                        bool dprOk = self->usb4PortReset(slot);
+                        (void)self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_18, 1, &post18, 120);
+                        (void)self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_19, 1, &post19, 120);
+                        char dKey[40], dVal[128];
+                        snprintf(dKey, sizeof(dKey), "Stage4_BootDPR_P%02u", slot->lane0Port);
+                        snprintf(dVal, sizeof(dVal), "ok=%u pre=(0x%08x,0x%08x) post=(0x%08x,0x%08x)",
+                                 dprOk ? 1 : 0, pre18, pre19, post18, post19);
+                        self->setProperty(dKey, dVal);
+                        needFastFollowup = true;
+                    }
+                    if (state == 1U && !slot->tunnelActive) {
+                        needFastFollowup = true;
+                    }
+                    if (state != slot->lastLaneState || (state == 2U && !slot->tunnelActive)) {
+                        slot->lastLaneState = state;
+                        char stKey[32];
+                        char stVal[64];
+                        snprintf(stKey, sizeof(stKey), "Stage3_Lane_P%02u_State", slot->lane0Port);
+                        snprintf(stVal, sizeof(stVal), "%u(%s) spd=%u w=%u",
+                                 state, usb4LaneStateName(state),
+                                 (lc[1] >> 16) & 0xfU, (lc[1] >> 20) & 0x3fU);
+                        self->setProperty(stKey, stVal);
+                        if (state == 2U && !slot->tunnelActive) {
+                            slot->bootResetDone = true;
+                            (void)self->bringUpDownstreamPCIe(slot);
+                        } else if (state != 2U && slot->tunnelActive) {
+                            self->tearDownDownstreamPCIe(slot);
+                        }
+                    }
+                }
+            }
+            self->setRx0InterruptMask(true);
         }
+
+        self->fBootSettleTicks++;
+        if (needFastFollowup && self->fBootSettleTicks < 3 && sender) {
+            sender->setTimeoutMS(600);
+            return;
+        }
+        self->fBootSettling = false;
+        self->scheduleWatchdog();
+        return;
+    }
+
+    // Phase 2: Steady-State Event-Driven Safety Watchdog
+    // - Idle (no active tunnels): pure-RAM drainRxRing() above only -> ZERO DMA, ZERO MMIO, ZERO MSI!
+    // - Active (tunnel up): lightweight 30s lane-alive check under hardware RX0 mask (zero spurious MSI)
+    self->fWatchdogTicks++;
+    self->setProperty("Stage5_WatchdogTicks", (uint64_t)self->fWatchdogTicks, 32);
+
+    bool anyActive = false;
+    for (uint8_t i = 0; i < self->fPortCount; i++) {
+        if (self->fPorts[i].tunnelActive) {
+            anyActive = true;
+            break;
+        }
+    }
+
+    if (anyActive) {
+        self->setRx0InterruptMask(false);
         for (uint8_t i = 0; i < self->fPortCount; i++) {
             USB4PortSlot *slot = &self->fPorts[i];
-            if (slot->lane0CapOff == 0) {
+            if (!slot->tunnelActive || slot->lane0CapOff == 0) {
                 continue;
             }
             uint32_t lc[2] = {0};
             if (self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->lane0CapOff, 2, lc, 100)) {
                 uint8_t state = static_cast<uint8_t>((lc[1] >> 26) & 0xfU);
-                if (state != 2U && !slot->tunnelActive && !slot->bootResetDone && slot->usb4CapOff != 0) {
-                    slot->bootResetDone = true;
-                    uint32_t pre18 = 0, pre19 = 0, post18 = 0, post19 = 0;
-                    (void)self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_18, 1, &pre18, 120);
-                    (void)self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_19, 1, &pre19, 120);
-                    bool dprOk = self->usb4PortReset(slot);
-                    (void)self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_18, 1, &post18, 120);
-                    (void)self->cfgRead(0, kUSB4SpacePort, slot->lane0Port, slot->usb4CapOff + USB4_PORT_CS_19, 1, &post19, 120);
-                    char dKey[40], dVal[128];
-                    snprintf(dKey, sizeof(dKey), "Stage4_BootDPR_P%02u", slot->lane0Port);
-                    snprintf(dVal, sizeof(dVal), "ok=%u pre=(0x%08x,0x%08x) post=(0x%08x,0x%08x)",
-                             dprOk ? 1 : 0, pre18, pre19, post18, post19);
-                    self->setProperty(dKey, dVal);
-                    nextPollMs = 600;
-                }
-                if (state != slot->lastLaneState || (state == 2U && !slot->tunnelActive)) {
+                if (state != 2U) {
                     slot->lastLaneState = state;
-                    char stKey[32];
-                    char stVal[64];
+                    char stKey[32], stVal[64];
                     snprintf(stKey, sizeof(stKey), "Stage3_Lane_P%02u_State", slot->lane0Port);
                     snprintf(stVal, sizeof(stVal), "%u(%s) spd=%u w=%u",
                              state, usb4LaneStateName(state),
                              (lc[1] >> 16) & 0xfU, (lc[1] >> 20) & 0x3fU);
                     self->setProperty(stKey, stVal);
-                    if (state == 2U && !slot->tunnelActive) {
-                        slot->bootResetDone = true;
-                        (void)self->bringUpDownstreamPCIe(slot);
-                    } else if (state != 2U && slot->tunnelActive) {
-                        self->tearDownDownstreamPCIe(slot);
-                    }
+                    self->tearDownDownstreamPCIe(slot);
                 }
             }
         }
-        uint32_t notifyRegs = (31U + 3U * self->fHopCount) / 32U;
-        for (uint32_t r = 0; r < notifyRegs; r++) {
-            (void)self->readMMIO32(NHI_REG_RING_NOTIFY_BASE + r * 4);
-        }
-        if (self->fInterruptSource) {
-            self->fInterruptSource->enable();
-        }
+        self->setRx0InterruptMask(true);
     }
 
-    if (sender) {
-        sender->setTimeoutMS(nextPollMs);
-    }
+    self->scheduleWatchdog();
 }
 
 bool LNLUSB4::start(IOService *provider) {
-    LOG("start: Stage 6 Lunar Lake USB4 SW CM + Native System Info + Pre-Boot Adoption v0.6.4");
+    LOG("start: Stage 7 Lunar Lake USB4 SW CM + Pure MSI Event-Driven + Power Optimized v0.7.0");
 
     if (!super::start(provider)) {
         return false;
@@ -2510,7 +2632,11 @@ IOReturn LNLUSB4::setPowerState(unsigned long powerStateOrdinal, IOService * /*w
                 fInterruptSource->enable();
             }
             if (fPollTimer) {
-                fPollTimer->setTimeoutMS(2000);
+                fPendingProbeMask = 0;
+                fBootSettling = true;
+                fBootSettleTicks = 0;
+                setProperty("Stage5_PowerMode", "boot_settle");
+                fPollTimer->setTimeoutMS(1500);
             }
         }
     }

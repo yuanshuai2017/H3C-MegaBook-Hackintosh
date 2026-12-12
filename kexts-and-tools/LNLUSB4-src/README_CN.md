@@ -17,7 +17,9 @@
 - **热插拔、双口切换与冷启动 / 重启免拔插**：
   - 在激活新端口前自动收缩空置兄弟 TRP 的陈旧 `Subordinate Bus` 寄存器，彻底避免双口换插时的 `IOPCIFamily` 总线冲突
   - 遵循 USB4 规范 §6.9，在休眠 / 关机拆除隧道及开机遇到 `CLd` 锁死时自动执行下行端口复位（`PORT_CS_19.DPR`），并支持无缝接管 BIOS 预启动 PCIe 隧道，实现冷启动 / 重启免拔插即用
-- **S0ix 睡眠 / 唤醒生命周期管理**：
+- **纯 MSI 事件驱动低功耗架构与 S0ix 睡眠 / 唤醒**：
+  - 同步配置读写前直接硬件屏蔽 RX0 中断位，彻底消除虚假 MSI（稳态零冗余中断）
+  - 两阶段自适应调度：开机/唤醒收敛后停止 2 秒常驻轮询（空闲 `event_driven_idle` 为 60 秒零 DMA 纯内存检查，连接状态 `event_driven_active` 为 30 秒零中断安全兜底），插拔由硬件 MSI 毫秒级触发
   - 休眠前有序拆除 PCIe 隧道、停用 Control Ring 0 并释放 `ForcePower`；唤醒后自动恢复 SW CM 并重新枚举外设
 - **macOS 原生「系统信息 → 雷雳/USB4」显示（`SPThunderboltDataType`）**：
   - 在不触发系统 `IOThunderboltFamily` 冲突的前提下，发布原生 `IOThunderboltController` / `IOThunderboltSwitchUSB4` / `IOThunderboltPort` 拓扑节点，实时展示 `UID`、`Domain UUID`、插孔状态与 `40 Gb/s` 协商速率
@@ -54,3 +56,37 @@ make clean && make
 
 - **已实机验证**：USB4 链路管理、40 Gbps 双通道绑定、单级（`Depth = 1`）PCIe 隧道、双口热插拔/换插、冷启动/重启免拔插、S0ix 睡眠唤醒、原生「系统信息 → 雷雳/USB4」展示。
 - **尚未实现（按需扩展）**：USB4 内部 DisplayPort 隧道（注：Type-C DP Alt Mode 走独立物理通道不受影响）、USB4 XDomain（雷电点对点网络）以及多级菊花链（`Depth >= 2`）。
+
+## 移植到其他平台指南
+
+本驱动 95% 的核心实现（ACPI `_PS0`/`_OSC` 接管、Control Ring 0 DMA、USB4 路由器/端口/通道状态机、40 Gbps 双通道绑定、PCIe 隧道、`DPR` 冷启动复位以及 `SPThunderboltReporter` 节点）均基于标准 USB4 与 Intel NHI 规范，可直接复用。
+
+### 1. 其他 Intel Lunar Lake-M 笔记本（Core Ultra 200V 系列）
+
+- **基本零改动，开箱即用**：`Info.plist` 已匹配 Lunar Lake 的两个 NHI 控制器（`8086:a833`、`8086:a834`），`discoverTRPBridges()` 已覆盖全部 4 个雷电根端口（`8086:a84e`～`8086:a851`），ACPI `_PS0`/`_OSC` 为动态查找，不依赖特定机型的 DSDT 路径。
+
+### 2. 其他代际 Intel 集成雷电 4 / USB4（11～14 代、Meteor Lake、Arrow Lake）
+
+通常只需改动 **2 处 PCI ID 映射**（以及 1 处可选显示名称）：
+
+1. **`Info.plist`（`IOPCIMatch`）**：添加目标平台的 NHI PCI ID（格式 `0x<DeviceID>8086`，可通过 `ioreg` 或 Linux `lspci` 查找 Class `0c0340` 确认）：
+   - Tiger Lake（11 代）：`0x9a1b8086`、`0x9a1d8086`
+   - Alder Lake（12 代）：`0x463e8086`、`0x466d8086`
+   - Raptor Lake（13/14 代）：`0xa73e8086`、`0xa76d8086`
+   - Meteor Lake（酷睿 Ultra 1 代）：`0x7ec28086`、`0x7ec38086`
+   - Arrow Lake：`0x77208086`、`0x77218086`（以实机 PCI ID 为准）
+2. **`LNLUSB4.cpp`（`discoverTRPBridges()`）**：将对应 NHI 的 Device ID 映射到同代雷电 PCIe 根端口（`TRP0`～`TRP3`）的 Device ID（用于双口换插时自动收缩空置 TRP 的 `Subordinate Bus`，以及冷启动无缝接管预启动 PCIe 隧道）。
+3. **`TBReportNodes.cpp`（`tbLookupModelName()`）** *（可选）*：可按需补充你平台 Host Router 的 `VID:DID` 名称映射。
+
+### 3. AMD 锐龙 USB4（6000 / 7000 / 8000 / AI 300 系列）
+
+- 在 `Info.plist` 中添加 AMD USB4 NHI 的 PCI ID（`1022:...`，Class `0c0340`）。
+- 对 Intel 专有 PCI 配置空间操作加厂商判断（仅在 `vendor == 0x8086` 时执行 `assertForcePower()` 的 `VS_CAP_22` 与 `configureLTR()` 的 `VS_CAP_15/16`）。
+- 调整 `discoverTRPBridges()`，改为匹配 AMD USB4 对应的下游 PCIe 根端口。
+
+### 4. 移植前自检注意事项
+
+- **确认系统未加载苹果自带 `IOThunderboltFamily`**（执行 `kextstat | grep IOThunderbolt`）：`TBReportNodes.cpp` 定义了 `IOThunderboltController` / `IOThunderboltSwitchUSB4` / `IOThunderboltPort` 供系统信息原生识别；若你的机器（常见于台式机独立雷电卡）已经加载了官方 `IOThunderboltFamily.kext`，需要关闭或重命名 `TBReportNodes` 以免发生内核类名冲突。
+- **仅支持 SW CM（软件连接管理器）**：老款强制运行在固件 ICM 模式的独立雷电 3 控制器（如 Alpine Ridge / Titan Ridge）架构不同，不适用本驱动。
+- **调试安全建议**：在新平台测试时请保留 OpenCore 引导项中的 `-lnlusb4_off` 应急关闭开关，并始终通过 OpenCore EFI 注入，切勿使用 `kmutil load` 写入系统 AuxKC。
+<img width="820" height="602" alt="Snipaste_2026-12-12_19-20-34" src="https://github.com/user-attachments/assets/d7ca8cf9-f2ee-4108-bafa-255f9c9306ad" />

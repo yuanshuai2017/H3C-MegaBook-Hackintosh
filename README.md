@@ -15,7 +15,7 @@
 | **Laptop** | H3C MegaBook 14 (`SU V2.0`, Insyde BIOS `V500R001B01D019`) |
 | **CPU / RAM** | Intel Core Ultra 5 228V (Lunar Lake `0xBD`, 4P+4LP-E) / 32 GB LPDDR5X-8533 |
 | **OS & Bootloader** | macOS 26.7.3 Tahoe (`Darwin 25.6.0`) · OpenCore `1.0.9` (RELEASE) · SMBIOS `MacBookPro16,2` |
-| **Core Drivers** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB` (`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`) · `HybridPM` `0.1.10` · `AppleALC` `1.9.9` (`0a192b2`) + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `LNLUSB4` `0.6.4` · `S0ixStandby` `0.6.22` |
+| **Core Drivers** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB` (`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`) · `HybridPM` `0.1.10` · `AppleALC` `1.9.9` (`0a192b2`) + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `LNLUSB4` `0.7.0` · `S0ixStandby` `0.6.22` |
 
 ## 2. Hardware & Implemented Features
 
@@ -30,7 +30,7 @@
 | **Audio** | Intel LNL + Realtek ALC897 | ✅ Quad speakers + internal mic (Layout `26` factory APO EQ + anti-pop EAPD + `-s0ixd3` boot-race `D3hot → D0` rescue) |
 | **Keyboard / Trackpad** | Magnetic USB Keyboard (`0x1c4f:0x0086`) | ✅ `VoodooUSBPTP v2.0.0` 4-finger gestures + top-row media keys + side volume keys (direct `IOUSBHostInterface` attach) |
 | **Wi-Fi & Bluetooth** | Intel Wi-Fi 7 BE200 | ✅ Native macOS Wi-Fi menu (5GHz 867 Mbps) + Bluetooth `2.4.0` working |
-| **USB / TB4 / Battery** | Dual Type-C USB4 (`8086:a833`) / LNL XHCI | ✅ **`LNLUSB4.kext` v0.6.4** native dual-port **40 Gbps PCIe tunneling**, hot-plug, **cold-boot/reboot without replugging**, S0ix sleep/wake & System Information reporting; USB/docking, Android USB tethering & battery working |
+| **USB / TB4 / Battery** | Dual Type-C USB4 (`8086:a833`) / LNL XHCI | ✅ **`LNLUSB4.kext` v0.7.0** native dual-port **40 Gbps PCIe tunneling**, hot-plug, **cold-boot/reboot without replugging**, **pure MSI event-driven low-power mode**, S0ix sleep/wake & System Information reporting; USB/docking, Android USB tethering & battery working |
 
 ## 3. Pending Items & Limitations
 

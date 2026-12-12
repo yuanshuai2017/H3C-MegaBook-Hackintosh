@@ -17,7 +17,9 @@ Developed and verified on **H3C MegaBook 14** (`Intel Core Ultra 5 228V`, macOS 
 - **Hot-Plug, Port-Swap & Cold-Boot Recovery**:
   - Automatic empty-TRP `Subordinate Bus` shrinking to prevent `IOPCIFamily` bus collisions across port swaps
   - USB4 §6.9 Downstream Port Reset (`PORT_CS_19.DPR`) on shutdown/sleep and boot-time `CLd` recovery + pre-boot PCIe tunnel adoption (cold-boot / reboot works without replugging)
-- **S0ix Sleep / Wake Lifecycle**:
+- **Pure MSI Event-Driven Power Optimization & S0ix Sleep / Wake**:
+  - Hardware-level RX0 interrupt masking around synchronous config accesses eliminates spurious MSIs (`0` steady-state spurious IRQs)
+  - Adaptive two-phase timer drops continuous 2 s polling after boot/wake settlement (`event_driven_idle`: 60 s zero-DMA pure-RAM check; `event_driven_active`: 30 s zero-MSI safety watchdog)
   - Cleanly tears down tunnels, stops Control Ring 0, and drops `ForcePower` before sleep; restores SW CM and re-enumerates devices on wake
 - **Native macOS System Information (`SPThunderboltDataType`)**:
   - Publishes native `IOThunderboltController` / `IOThunderboltSwitchUSB4` / `IOThunderboltPort` topology without triggering `IOThunderboltFamily` conflicts
@@ -54,3 +56,37 @@ The built kext is placed at `build/LNLUSB4.kext`.
 
 - Verified protocols: USB4 link management, 40 Gbps dual-lane bonding, single-depth (`Depth = 1`) PCIe tunneling, hot-plug/swap, cold-boot/reboot without replugging, S0ix wake, and native System Information reporting.
 - Not yet implemented: USB4 internal DisplayPort tunneling (Type-C DP Alt Mode works independently), USB4 XDomain (Thunderbolt Networking), and multi-hop daisy chains (`Depth >= 2`).
+
+## Porting to Other Platforms
+
+95% of `LNLUSB4` (ACPI `_PS0`/`_OSC` handoff, Control Ring 0 DMA, USB4 Router/Port/Lane state machine, 40 Gbps Lane Bonding, PCIe tunneling, DPR recovery, and `SPThunderboltReporter` nodes) follows standard USB4 / Intel NHI specifications and can be reused directly.
+
+### 1. Other Intel Lunar Lake-M Laptops (Core Ultra Series 2)
+
+- **Works out of the box** — `Info.plist` already matches both Lunar Lake NHI controllers (`8086:a833`, `8086:a834`), `discoverTRPBridges()` covers all 4 Thunderbolt Root Ports (`8086:a84e`–`8086:a851`), and ACPI `_PS0`/`_OSC` lookup is dynamic with no hardcoded DSDT paths.
+
+### 2. Other Intel Integrated USB4 / TB4 Generations (Tiger Lake / Alder Lake / Raptor Lake / Meteor Lake / Arrow Lake)
+
+Only **two PCI ID locations** need to be updated (plus an optional cosmetic name):
+
+1. **`Info.plist` (`IOPCIMatch`)**: Add your platform's NHI PCI ID (`0x<DID>8086`), for example:
+   - Tiger Lake: `0x9a1b8086`, `0x9a1d8086`
+   - Alder Lake: `0x463e8086`, `0x466d8086`
+   - Raptor Lake: `0xa73e8086`, `0xa76d8086`
+   - Meteor Lake: `0x7ec28086`, `0x7ec38086`
+   - Arrow Lake: `0x77208086`, `0x77218086` (check your own `ioreg`/`lspci` for class `0c0340`)
+2. **`LNLUSB4.cpp` (`discoverTRPBridges()`)**: Map each NHI Device ID to its paired Thunderbolt PCIe Root Port (`TRP0`–`TRP3`) Device IDs (used for empty-TRP `Subordinate Bus` shrinking across port swaps and pre-boot PCIe tunnel adoption).
+3. **`TBReportNodes.cpp` (`tbLookupModelName()`)** *(optional)*: Add your Host Router's `VID:DID` display name if you want a custom label in System Information.
+
+### 3. AMD Ryzen USB4 (6000 / 7000 / 8000 / AI 300 Series)
+
+- Add the AMD USB4 NHI PCI ID (`1022:...`, class `0c0340`) to `Info.plist`.
+- Guard Intel-specific vendor PCI config registers (`assertForcePower()` on `VS_CAP_22` and `configureLTR()` on `VS_CAP_15/16`) so they only run when `vendor == 0x8086`.
+- Update `discoverTRPBridges()` to match AMD's USB4 PCIe downstream root ports.
+
+### 4. Compatibility Checklist
+
+- **Check `IOThunderboltFamily` is not loaded** (`kextstat | grep IOThunderbolt`): `TBReportNodes.cpp` defines `IOThunderboltController` / `IOThunderboltSwitchUSB4` / `IOThunderboltPort` so macOS `SPThunderboltReporter` works natively. If Apple's `IOThunderboltFamily.kext` is already loaded on your machine (common on desktop discrete TB cards), disable or rename `TBReportNodes` to avoid kernel class-name collisions.
+- **SW CM only**: Legacy discrete controllers locked in Firmware Connection Manager (ICM) mode (e.g. Alpine Ridge / Titan Ridge) are not supported.
+- **Safety tip**: Always keep `-lnlusb4_off` handy in OpenCore boot-args when testing on new hardware, and always inject via OpenCore EFI rather than `kmutil load`.
+<img width="820" height="602" alt="Snipaste_2026-12-12_19-20-34" src="https://github.com/user-attachments/assets/98759d56-d183-4575-80e5-f84c5f0178c0" />

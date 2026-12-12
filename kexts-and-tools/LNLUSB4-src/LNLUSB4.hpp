@@ -30,6 +30,7 @@ struct USB4PortSlot {
     uint8_t      lastLaneState;  // Last observed Lane 0 state
     bool         tunnelActive;   // True if PCIe tunnel currently established
     bool         bootResetDone;  // One-shot cold-boot/reboot DPR recovery attempted
+    uint8_t      hotPlugRetries; // Training-state retry counter for MSI hotplug events
     uint32_t     lane0SupSpeed;  // Cached LANE_ADP_CS_0[19:16]
     uint32_t     lane0SupWidth;  // Cached LANE_ADP_CS_0[25:20]
     uint32_t     lane1SupSpeed;  // Cached LANE_ADP_CS_0[19:16]
@@ -102,7 +103,10 @@ private:
     uint32_t fIrqCount;
     uint32_t fEventCount;
     uint32_t fPollRxCount;
-    uint8_t  fPendingProbePort;
+    uint32_t fPendingProbeMask;
+    bool     fBootSettling;
+    uint8_t  fBootSettleTicks;
+    uint32_t fWatchdogTicks;
     char     fLastCfgDiag[96];
 
     // MMIO helpers (USB4HI / Intel NHI requires 32-bit aligned MMIO accesses)
@@ -181,9 +185,11 @@ private:
     void removeDownstreamTbNode(USB4PortSlot *slot);
     void teardownHostTbTopology();
 
-    // MSI interrupt handling & periodic link monitor
+    // MSI interrupt handling & event-driven watchdog
     bool setupInterrupts();
     void enableInterruptsHardware();
+    void setRx0InterruptMask(bool enable);
+    void scheduleWatchdog();
     void teardownInterrupts();
     uint32_t drainRxRing();
     static void interruptOccurred(OSObject *owner, IOInterruptEventSource *src, int count);
