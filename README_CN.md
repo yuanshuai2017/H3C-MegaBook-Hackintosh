@@ -15,7 +15,7 @@
 | **整机机型** | H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`） |
 | **处理器 / 内存** | Intel Core Ultra 5 228V（Lunar Lake `0xBD`，4P+4LP-E）/ 32 GB LPDDR5X-8533 |
 | **系统与引导** | macOS 26.7.3 Tahoe（`Darwin 25.6.0`）· OpenCore `1.0.9`（RELEASE） · SMBIOS `MacBookPro16,2` |
-| **驱动版本** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB`（`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`）· `HybridPM` `0.1.10` · `AppleALC` `1.9.9`（`0a192b2`）+ `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `LNLUSB4` `0.7.2` · `S0ixStandby` `0.6.22` |
+| **驱动版本** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB`（`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`）· `HybridPM` `0.1.10` · `AppleALC` `1.9.9`（`0a192b2`）+ `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `OpenUSB4` `0.8.0` · `S0ixStandby` `0.6.22` |
 
 ## 2. 硬件支持与已实现功能
 
@@ -30,7 +30,7 @@
 | **声卡与麦克风** | Intel LNL + Realtek ALC897 | ✅ 四扬声器 + 内置麦（Layout `26` 原厂 EQ + 防爆音 EAPD 时序 + 根治 `-s0ixd3` 开机 `D3hot → D0` 竞态） |
 | **键盘与触控板** | 原装磁吸键盘（`0x1c4f:0x0086`） | ✅ `VoodooUSBPTP v2.0.0` 四指手势 + 顶排功能键 + 侧边物理音量键（直连 USB 接口避免重连掉触控板） |
 | **无线与蓝牙** | Intel Wi-Fi 7 BE200 | ✅ 原生菜单 Wi-Fi（5GHz 867 Mbps）+ 蓝牙 `2.4.0` 正常使用 |
-| **USB / 雷电 4 / 电池** | 双 Type-C USB4 (`8086:a833`) / LNL XHCI | ✅ **`LNLUSB4.kext` v0.7.2** 双口 **40 Gbps PCIe 隧道**（裸盘读 `1802.3 MB/s`）+ 热插拔 + **冷/热启免拔插** + **纯 MSI 低功耗** + **全场景 S0ix（`TDM0 D3` + 热拔出 `TRP` LTR 清零）**+ 系统信息原生显示；USB 与电池正常 |
+| **USB / 雷电 4 / 电池** | 双 Type-C USB4 (`8086:a833`) / LNL XHCI | ✅ **`OpenUSB4.kext` v0.8.0**（由 `LNLUSB4` 更名，统一 Intel 11 代～Panther Lake 平台表 + 下游热插拔 `NOTIFY_ACK` 防风暴）双口 **40 Gbps PCIe 隧道**（裸盘读 `1802.3 MB/s`）+ 热插拔 + **冷/热启免拔插** + **纯 MSI 低功耗** + **全场景 S0ix（`TDM0 D3` + 热拔出 `TRP` LTR 清零）**+ 系统信息原生显示；USB 与电池正常 |
 
 <details>
 <summary>📸 <b>查看实机截图（关于本机 / Arc 130V / 120Hz HiDPI / 雷雳4 40 Gb/s）</b></summary>
@@ -49,7 +49,7 @@
 
 ## 3. 待实现与已知限制
 
-1. **`S0i2.2` 更深层待机**：受限于原生 `AppleIntelICLUSBXHCI`（`TDM0` 已由 `LNLUSB4` 接管），当前 `S0i2.1 + DC9`（`~1.0 W`）为日常最稳方案。
+1. **`S0i2.2` 更深层待机**：受限于原生 `AppleIntelICLUSBXHCI`（`TDM0` 已由 `OpenUSB4` 接管），当前 `S0i2.1 + DC9`（`~1.0 W`）为日常最稳方案。
 2. **近期扩展规划**：顶排特殊键映射（`F1`/`F11`/`F12`/闪电键），以及按需扩展 USB4 内部 DP 隧道 / XDomain / 菊花链（当前物理 Type-C DP Alt Mode 不受影响）。
 3. **隔空投送**：`AirportItlwm` 暂不支持 AirDrop / AWDL。
 
@@ -77,7 +77,7 @@
 - **核显 & HybridPM**：[`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver)（上游：[`yusufklncc/intel-gpu-macos-driver`](https://github.com/yusufklncc/intel-gpu-macos-driver)；分支：`lnl-130v-typec-display` / `lnl-130v-rotate-backlight` / `lnl-130v-hybridpm-auto`）· [`yuanshuai2017/universal-macos-hidpi`](https://github.com/yuanshuai2017/universal-macos-hidpi) — [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md)
 - **传感器、触摸屏与旋转**：[`yuanshuai2017/LnlI2CSensors-macOS`](https://github.com/yuanshuai2017/LnlI2CSensors-macOS) — [`docs/sensors/PROGRESS-sensors-and-rotation.md`](docs/sensors/PROGRESS-sensors-and-rotation.md)
 - **S0 睡眠唤醒**：[`docs/sleep/STATUS.md`](docs/sleep/STATUS.md) · [`docs/sleep/acpi/`](docs/sleep/acpi/)
-- **雷电 4 / USB4**：[`yuanshuai2017/LNLUSB4`](https://github.com/yuanshuai2017/LNLUSB4) — [`docs/thunderbolt/STATUS.md`](docs/thunderbolt/STATUS.md) · [`kexts-and-tools/LNLUSB4-src/`](kexts-and-tools/LNLUSB4-src/)
+- **雷电 4 / USB4**：[`yuanshuai2017/OpenUSB4`](https://github.com/yuanshuai2017/OpenUSB4) — [`docs/thunderbolt/STATUS.md`](docs/thunderbolt/STATUS.md) · [`kexts-and-tools/OpenUSB4-src/`](kexts-and-tools/OpenUSB4-src/)
 - **板载音频 (ALC897)**：[`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC) — [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)
 - **磁吸键盘 & 触控板**：[`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) — [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md) · [`VoodooUSBPTP_CN.md`](docs/VoodooUSBPTP_CN.md)
 - **BE200 Wi-Fi 7 & 蓝牙**：[`Ersiter/Eric-AirportItlwm`](https://github.com/Ersiter/Eric-AirportItlwm) — [`docs/be200/STATUS.md`](docs/be200/STATUS.md)

@@ -4,10 +4,73 @@
 #include <stdint.h>
 #include <stddef.h>
 
-// Intel Lunar Lake NHI PCI IDs
-#define LNL_PCI_VENDOR_INTEL        0x8086
-#define LNL_PCI_DEVICE_LNL_NHI0     0xa833
-#define LNL_PCI_DEVICE_LNL_NHI1     0xa834
+// Intel integrated Thunderbolt 4 / USB4 SW CM NHI & TRP platform table
+// Verified against Linux drivers/thunderbolt/nhi.h, coreboot pci_ids.h, and pci.ids.
+// Note: 10th Gen Ice Lake (8a17/8a0d) is intentionally excluded because Apple's native
+// IOThunderboltFamily.kext already supports those controllers.
+#define USB4_PCI_VENDOR_INTEL       0x8086
+
+struct USB4PlatformEntry {
+    uint16_t    vendorId;
+    uint16_t    nhiDid;       // PCI NHI Device ID
+    uint16_t    trpDid0;      // Paired Thunderbolt PCIe Root Port slot 0 (TRP0 / TRP2)
+    uint16_t    trpDid1;      // Paired Thunderbolt PCIe Root Port slot 1 (TRP1 / TRP3)
+    uint16_t    hrSwitchDid;  // Host Router ROUTER_CS_0 DID (0 if same as nhiDid)
+    const char *modelName;    // Human-readable name for logs & System Information
+};
+
+static constexpr USB4PlatformEntry kUSB4PlatformTable[] = {
+    // Tiger Lake (11th Gen)
+    { USB4_PCI_VENDOR_INTEL, 0x9a1b, 0x9a23, 0x9a25, 0x0000, "Tiger Lake USB4 Host Router" },
+    { USB4_PCI_VENDOR_INTEL, 0x9a1d, 0x9a27, 0x9a29, 0x0000, "Tiger Lake USB4 Host Router" },
+    { USB4_PCI_VENDOR_INTEL, 0x9a1f, 0x9a2b, 0x9a2d, 0x0000, "Tiger Lake-H USB4 Host Router" },
+    { USB4_PCI_VENDOR_INTEL, 0x9a21, 0x9a2f, 0x9a31, 0x0000, "Tiger Lake-H USB4 Host Router" },
+
+    // Alder Lake (12th Gen) — verified on i7-12700H (0x463e)
+    { USB4_PCI_VENDOR_INTEL, 0x463e, 0x466e, 0x463f, 0x0000, "Alder Lake USB4 Host Router" },
+    { USB4_PCI_VENDOR_INTEL, 0x466d, 0x462f, 0x461f, 0x0000, "Alder Lake USB4 Host Router" },
+
+    // Raptor Lake (13th/14th Gen)
+    { USB4_PCI_VENDOR_INTEL, 0xa73e, 0xa76e, 0xa73f, 0x0000, "Raptor Lake USB4 Host Router" },
+    { USB4_PCI_VENDOR_INTEL, 0xa76d, 0xa72f, 0xa71f, 0x0000, "Raptor Lake USB4 Host Router" },
+
+    // Meteor Lake / Arrow Lake-S/H (shared IOE tile) — verified on Z890 Core Ultra 7 265K (0x7ec2)
+    { USB4_PCI_VENDOR_INTEL, 0x7eb2, 0x7eb4, 0x7eb5, 0x0000, "Meteor Lake-M USB4 Host Router" },
+    { USB4_PCI_VENDOR_INTEL, 0x7ec2, 0x7ec4, 0x7ec5, 0x0000, "Meteor Lake / Arrow Lake USB4 Host Router" },
+    { USB4_PCI_VENDOR_INTEL, 0x7ec3, 0x7ec6, 0x7ec7, 0x0000, "Meteor Lake / Arrow Lake USB4 Host Router" },
+
+    // Lunar Lake-M (Core Ultra 200V) — verified on H3C MegaBook 14 Core Ultra 5 228V (0xa833)
+    { USB4_PCI_VENDOR_INTEL, 0xa833, 0xa84e, 0xa84f, 0xa000, "Lunar Lake USB4 Host Router" },
+    { USB4_PCI_VENDOR_INTEL, 0xa834, 0xa860, 0xa837, 0xa000, "Lunar Lake USB4 Host Router" },
+
+    // Panther Lake (Core Ultra Series 3)
+    { USB4_PCI_VENDOR_INTEL, 0xe333, 0xe34e, 0xe34f, 0x0000, "Panther Lake-M USB4 Host Router" },
+    { USB4_PCI_VENDOR_INTEL, 0xe334, 0xe360, 0xe337, 0x0000, "Panther Lake-M USB4 Host Router" },
+    { USB4_PCI_VENDOR_INTEL, 0xe433, 0xe44e, 0xe44f, 0x0000, "Panther Lake-P USB4 Host Router" },
+    { USB4_PCI_VENDOR_INTEL, 0xe434, 0xe460, 0xe437, 0x0000, "Panther Lake-P USB4 Host Router" },
+};
+
+static inline const USB4PlatformEntry *usb4FindPlatformByNhi(uint16_t vendorId, uint16_t nhiDid) {
+    for (size_t i = 0; i < sizeof(kUSB4PlatformTable) / sizeof(kUSB4PlatformTable[0]); i++) {
+        if (kUSB4PlatformTable[i].vendorId == vendorId && kUSB4PlatformTable[i].nhiDid == nhiDid) {
+            return &kUSB4PlatformTable[i];
+        }
+    }
+    return nullptr;
+}
+
+static inline const char *usb4LookupHostRouterName(uint16_t vendorId, uint16_t switchDid) {
+    if (vendorId != USB4_PCI_VENDOR_INTEL && vendorId != 0x8087U) {
+        return nullptr;
+    }
+    for (size_t i = 0; i < sizeof(kUSB4PlatformTable) / sizeof(kUSB4PlatformTable[0]); i++) {
+        if ((kUSB4PlatformTable[i].hrSwitchDid != 0 && kUSB4PlatformTable[i].hrSwitchDid == switchDid) ||
+            kUSB4PlatformTable[i].nhiDid == switchDid) {
+            return kUSB4PlatformTable[i].modelName;
+        }
+    }
+    return nullptr;
+}
 
 // Intel Ice Lake+ (incl. Lunar Lake) NHI PCI Config Space offsets
 #define NHI_CFG_VS_CAP_9            0xc8    // BIT(31) = FW_READY

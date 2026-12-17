@@ -1,4 +1,5 @@
 #include "TBReportNodes.hpp"
+#include "USB4Regs.hpp"
 #include <IOKit/IOLib.h>
 
 OSDefineMetaClassAndStructors(IOThunderboltController, IOService)
@@ -136,8 +137,8 @@ const char *tbLookupVendorName(uint16_t vid) {
 }
 
 const char *tbLookupModelName(uint16_t vid, uint16_t did) {
-    if ((vid == 0x8087 || vid == 0x8086) && did == 0xa000) {
-        return "Lunar Lake USB4 Host Router";
+    if (const char *hostName = usb4LookupHostRouterName(vid, did)) {
+        return hostName;
     }
     if ((vid == 0x174c || vid == 0x1b21) && (did == 0x2463 || did == 0x2464)) {
         return "ASM2464PD USB4 NVMe Enclosure";
@@ -150,6 +151,9 @@ const char *tbLookupModelName(uint16_t vid, uint16_t did) {
     }
     if (vid == 0x8086 && (did == 0x5786 || did == 0x5787)) {
         return "Intel Barlow Ridge USB4 Hub";
+    }
+    if (vid == 0x8086 && did == 0x15ef) {
+        return "Intel Titan Ridge Thunderbolt 3 Device";
     }
     return "USB4 Device";
 }

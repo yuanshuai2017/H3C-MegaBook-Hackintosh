@@ -1,5 +1,5 @@
-#ifndef LNLUSB4_HPP
-#define LNLUSB4_HPP
+#ifndef OPENUSB4_HPP
+#define OPENUSB4_HPP
 
 #include <IOKit/IOService.h>
 #include <IOKit/IOMemoryDescriptor.h>
@@ -36,7 +36,7 @@ struct USB4PortSlot {
     uint32_t     lane0SupWidth;  // Cached LANE_ADP_CS_0[25:20]
     uint32_t     lane1SupSpeed;  // Cached LANE_ADP_CS_0[19:16]
     uint32_t     lane1SupWidth;  // Cached LANE_ADP_CS_0[25:20]
-    IOPCIDevice *trpBridge;      // Paired PCIe Root Port (TRP0=0xa84e / TRP1=0xa84f)
+    IOPCIDevice *trpBridge;      // Paired PCIe Root Port (TRP0..TRP3)
 
     // System Information (SPThunderboltReporter) IORegistry nodes
     IOThunderboltPort       *hostLane0Node;
@@ -47,8 +47,8 @@ struct USB4PortSlot {
     IOThunderboltPort       *dsSwPort1Node;
 };
 
-class LNLUSB4 : public IOService {
-    OSDeclareDefaultStructors(LNLUSB4)
+class OpenUSB4 : public IOService {
+    OSDeclareDefaultStructors(OpenUSB4)
 
 private:
     IOPCIDevice *fPCIDevice;
@@ -212,4 +212,4 @@ public:
     IOReturn setPowerState(unsigned long powerStateOrdinal, IOService *whatDevice) override;
 };
 
-#endif // LNLUSB4_HPP
+#endif // OPENUSB4_HPP

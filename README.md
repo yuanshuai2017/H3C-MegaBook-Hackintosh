@@ -15,7 +15,7 @@
 | **Laptop** | H3C MegaBook 14 (`SU V2.0`, Insyde BIOS `V500R001B01D019`) |
 | **CPU / RAM** | Intel Core Ultra 5 228V (Lunar Lake `0xBD`, 4P+4LP-E) / 32 GB LPDDR5X-8533 |
 | **OS & Bootloader** | macOS 26.7.3 Tahoe (`Darwin 25.6.0`) · OpenCore `1.0.9` (RELEASE) · SMBIOS `MacBookPro16,2` |
-| **Core Drivers** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB` (`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`) · `HybridPM` `0.1.10` · `AppleALC` `1.9.9` (`0a192b2`) + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `LNLUSB4` `0.7.2` · `S0ixStandby` `0.6.22` |
+| **Core Drivers** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB` (`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`) · `HybridPM` `0.1.10` · `AppleALC` `1.9.9` (`0a192b2`) + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `OpenUSB4` `0.8.0` · `S0ixStandby` `0.6.22` |
 
 ## 2. Hardware & Implemented Features
 
@@ -30,7 +30,7 @@
 | **Audio** | Intel LNL + Realtek ALC897 | ✅ Quad speakers + internal mic (Layout `26` factory APO EQ + anti-pop EAPD + `-s0ixd3` boot-race `D3hot → D0` rescue) |
 | **Keyboard / Trackpad** | Magnetic USB Keyboard (`0x1c4f:0x0086`) | ✅ `VoodooUSBPTP v2.0.0` 4-finger gestures + top-row media keys + side volume keys (direct `IOUSBHostInterface` attach) |
 | **Wi-Fi & Bluetooth** | Intel Wi-Fi 7 BE200 | ✅ Native macOS Wi-Fi menu (5GHz 867 Mbps) + Bluetooth `2.4.0` working |
-| **USB / TB4 / Battery** | Dual Type-C USB4 (`8086:a833`) / LNL XHCI | ✅ **`LNLUSB4.kext` v0.7.2** dual-port **40 Gbps PCIe tunneling** (`1802 MB/s` read), hot-plug, **cold/warm boot without replug**, **pure MSI low-power mode**, **full S0ix `TDM0` `D3` + hot-unplug `TRP` LTR reset** & System Info reporting; USB & battery working |
+| **USB / TB4 / Battery** | Dual Type-C USB4 (`8086:a833`) / LNL XHCI | ✅ **`OpenUSB4.kext` v0.8.0** (renamed from `LNLUSB4`, unified Intel 11th Gen–Panther Lake table + downstream `NOTIFY_ACK` storm fix) dual-port **40 Gbps PCIe tunneling** (`1802 MB/s` read), hot-plug, **cold/warm boot without replug**, **pure MSI low-power mode**, **full S0ix `TDM0` `D3` + hot-unplug `TRP` LTR reset** & System Info reporting; USB & battery working |
 
 <details>
 <summary>📸 <b>Screenshots (About This Mac / Arc 130V / 120Hz HiDPI / Thunderbolt 4)</b></summary>
@@ -49,7 +49,7 @@
 
 ## 3. Pending Items & Limitations
 
-1. **Deeper `S0i2.2` Idle**: Gated by native `AppleIntelICLUSBXHCI` (`TDM0` is now managed by `LNLUSB4`); `S0i2.1 + DC9` (`~1.0 W`) is finalized for daily use.
+1. **Deeper `S0i2.2` Idle**: Gated by native `AppleIntelICLUSBXHCI` (`TDM0` is now managed by `OpenUSB4`); `S0i2.1 + DC9` (`~1.0 W`) is finalized for daily use.
 2. **Validation & Extensions**: Extra top-row key mappings (`F1`/`F11`/`F12`/lightning), and optional USB4 DP tunneling / XDomain / daisy-chaining (`Depth >= 2`; physical Type-C DP Alt Mode is unaffected).
 3. **Continuity**: AirDrop / AWDL is not supported by `AirportItlwm`.
 
@@ -71,7 +71,7 @@
 - **GPU & HybridPM**: [`yuanshuai2017/intel-gpu-macos-driver`](https://github.com/yuanshuai2017/intel-gpu-macos-driver) (upstream: [`yusufklncc/intel-gpu-macos-driver`](https://github.com/yusufklncc/intel-gpu-macos-driver); branches: `lnl-130v-typec-display` / `lnl-130v-rotate-backlight` / `lnl-130v-hybridpm-auto`) · [`yuanshuai2017/universal-macos-hidpi`](https://github.com/yuanshuai2017/universal-macos-hidpi) — [`docs/arc130v/STATUS.md`](docs/arc130v/STATUS.md) · [`PLAN.md`](docs/arc130v/PLAN.md)
 - **Sensors, Touch & Rotation**: [`yuanshuai2017/LnlI2CSensors-macOS`](https://github.com/yuanshuai2017/LnlI2CSensors-macOS) — [`docs/sensors/PROGRESS-sensors-and-rotation.md`](docs/sensors/PROGRESS-sensors-and-rotation.md)
 - **S0 Deep Idle Sleep**: [`docs/sleep/STATUS.md`](docs/sleep/STATUS.md) · [`docs/sleep/acpi/`](docs/sleep/acpi/)
-- **Thunderbolt 4 / USB4**: [`yuanshuai2017/LNLUSB4`](https://github.com/yuanshuai2017/LNLUSB4) — [`docs/thunderbolt/STATUS.md`](docs/thunderbolt/STATUS.md) · [`kexts-and-tools/LNLUSB4-src/`](kexts-and-tools/LNLUSB4-src/)
+- **Thunderbolt 4 / USB4**: [`yuanshuai2017/OpenUSB4`](https://github.com/yuanshuai2017/OpenUSB4) — [`docs/thunderbolt/STATUS.md`](docs/thunderbolt/STATUS.md) · [`kexts-and-tools/OpenUSB4-src/`](kexts-and-tools/OpenUSB4-src/)
 - **Onboard Audio (ALC897)**: [`yuanshuai2017/AppleALC`](https://github.com/yuanshuai2017/AppleALC) — [`docs/AUDIO_ALC897_LNL.md`](docs/AUDIO_ALC897_LNL.md)
 - **Keyboard & Trackpad**: [`yuanshuai2017/VoodooUSBPTP`](https://github.com/yuanshuai2017/VoodooUSBPTP) — [`docs/VoodooUSBPTP.md`](docs/VoodooUSBPTP.md) · [`VoodooUSBPTP_CN.md`](docs/VoodooUSBPTP_CN.md)
 - **BE200 Wi-Fi 7 & Bluetooth**: [`Ersiter/Eric-AirportItlwm`](https://github.com/Ersiter/Eric-AirportItlwm) — [`docs/be200/STATUS.md`](docs/be200/STATUS.md)
