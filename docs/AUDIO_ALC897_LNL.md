@@ -31,10 +31,10 @@
      - 彻底移除不存在的 `0x1b` 3.5mm 耳机孔，避免悬空引脚误报耳机插入导致扬声器静音；
      - 内置 **`IdleTimeout = 0`**（对齐 Windows 原厂 `oem11.inf` `ConservationIdleTime=0 / PerformanceIdleTime=0` 策略），亮屏待机时跳过 30 秒空闲掉 `D3` 下电（避免唤醒爆音，0 后台进程、0 定时器开销），整机睡眠时仍正常调用 `setPowerStateToSleep()` 断电。
    - **新增 `ALC897` Layout `24`（备用，仅主扬声器 `0x14` + 内置麦 `0x12`）**：纯单 DAC 2 声道保底布局（同样含 `IdleTimeout = 0`）。
-   - **H3C MegaBook 14（`0x193D5001`）专属防爆音 EAPD 上下电时序**（`kern_alc.cpp`）：
+   - **H3C MegaBook 14（`0x193D5001`）专属防爆音 EAPD 上下电时序**（`kern_alc.cpp`，`5e39462` + `bf1d168`）：
      - **消除跑码加载爆音**：`ConfigData` 末尾保持 `0x14/0x15` 静音与 `EAPD` 关闭（`0143b080 0153b080 01470c00`），避免驱动加载阶段外置功放提前上电；
-     - **消除睡眠/关机爆音**：在 `performPowerChange(..., to = Sleep)` 掉电到 `D3` 之前，先静音 `0x14/0x15` → 延时 15ms → 关闭 `EAPD (01470c00)` → 延时 40ms，待外置功放完全关断后再令 Codec 落入 `D3`；
-     - **消除开机/唤醒首次发声爆音**：在首次切入 `Active` 时保持 `EAPD` 关闭完成 `D3 → D0` 直流偏置充电 → 延时 120ms 充稳 → 静音下打开 `EAPD (01470c02)` → 延时 40ms 功放软启动 → 恢复原静音状态。后续稳态零延时透传。
+     - **消除睡眠/关机爆音**：在 `performPowerChange(..., to = Sleep)` 掉电到 `D3` 之前，先保存用户真实 `0x14/0x15` 静音状态（`alc-saved-amp14/15`）→ 静音 `0x14/0x15` → 延时 15ms → 关闭 `EAPD (01470c00)` → 延时 40ms，待外置功放完全关断后再令 Codec 落入 `D3`；
+     - **消除开机/唤醒首次发声爆音并修复 S0ix 唤醒无声**：无论唤醒进入 `Idle` 还是 `Active` 均触发恢复流程（`bf1d168` 修复此前仅从 `0 → 1 Idle` 唤醒时未重开 `EAPD` 导致 S0ix 醒后无声的问题）——在 `EAPD` 关闭状态下完成 `D3 → D0` 直流偏置充电 → 延时 120ms 充稳 → 静音下打开 `EAPD (01470c02)` → 延时 40ms 功放软启动 → 按 `alc-saved-amp14/15` 精准还原静音状态。后续稳态零延时透传。
    - **`S0ixStandby -s0ixd3` 开机竞态救援（`D3hot → D0` 自动唤醒）**（`kern_alc.cpp`）：
      - 当开机耗时超过 60 秒时，`S0ixStandby` 的 `-s0ixd3` 可能在 `SimpleHDA` 挂载 `AppleHDAController` 前将 `00:1f.3` 提前置入 PCI `D3hot`，导致 `AppleHDAController` 读出 `GCTL=0xFFFF` 并退出。
      - `AppleHDAController::start()` 钩子启动前自动检测 PCI `PMCSR`（`0x54`），若处于非 `D0` 状态则先唤醒回 `D0`（延时 15ms、确保 Memory/BusMaster 与 `TCSEL=TC0`），彻底避免偶发开机音频消失，同时保持 `-s0ixd3` 与 S0ix 睡眠功耗不受影响。

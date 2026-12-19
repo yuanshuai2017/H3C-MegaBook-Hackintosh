@@ -24,7 +24,7 @@
 | `tools/libmtl_preload.dylib` | `lnl-130v` | 可选：纯 CLI `ffmpeg` / VideoProc 预加载 Metal 用（`DYLD_INSERT_LIBRARIES`） |
 | `tools/ptp_probe` / `ptp_probe.c` | `VoodooUSBPTP v2.0.0` | 用户态抓取 USB-PTP 多指与 Consumer HID 报文的诊断工具及源码 |
 
-*(注：`IntelXe.kext`、`HybridPM.kext` v0.1.10、`LnlI2CSensors.kext` v5、`LnlI2CTouch.kext` v5.1、`OpenUSB4.kext` v0.8.0、`VoodooUSBPTP.kext` v2.0.0、`VoodooInput.kext`、`AppleALC.kext`（`0a192b2`）、`SimpleHDA.kext`、`AirportItlwm-Tahoe-BE200.kext` 与蓝牙 kext 已直接集成在根目录 `EFI/OC/Kexts/` 中。)*
+*(注：`IntelXe.kext`、`HybridPM.kext` v0.1.10、`LnlI2CSensors.kext` v5、`LnlI2CTouch.kext` v5.1、`OpenUSB4.kext` v0.8.0、`VoodooUSBPTP.kext` v2.0.0、`VoodooInput.kext`、`AppleALC.kext`（`bf1d168`）、`SimpleHDA.kext`、`AirportItlwm-Tahoe-BE200.kext` 与蓝牙 kext 已直接集成在根目录 `EFI/OC/Kexts/` 中。)*
 
 ## 2. 关于完整 `payload.tar` 与 `libLLVM.dylib`（> 100 MB）
 
