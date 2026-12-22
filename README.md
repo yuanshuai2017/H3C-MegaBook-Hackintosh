@@ -15,7 +15,7 @@
 | **Laptop** | H3C MegaBook 14 (`SU V2.0`, Insyde BIOS `V500R001B01D019`) |
 | **CPU / RAM** | Intel Core Ultra 5 228V (Lunar Lake `0xBD`, 4P+4LP-E) / 32 GB LPDDR5X-8533 |
 | **OS & Bootloader** | macOS 26.7.3 Tahoe (`Darwin 25.6.0`) · OpenCore `1.0.9` (RELEASE) · SMBIOS `MacBookPro16,2` |
-| **Core Drivers** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB` (`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`) · `HybridPM` `0.1.10` · `AppleALC` `1.9.9` (`bf1d168`) + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `OpenUSB4` `0.8.0` · `S0ixStandby` `0.6.22` |
+| **Core Drivers** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB` (`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`) · `HybridPM` `0.1.10` · `AppleALC` `1.9.9` (`bf1d168`) + `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v6` · `LnlI2CTouch` `v5.1` · `OpenUSB4` `0.8.0` · `S0ixStandby` `0.6.22` |
 
 ## 2. Hardware & Implemented Features
 
@@ -26,7 +26,7 @@
 | **Internal Display** | 14" `2880×1800 @ 120Hz` OLED | ✅ `120/60 Hz` HiDPI, native `AppleBacklightDisplay` linear brightness + full wake restore (`dsyp`), 4-way rotation (`0°/90°/180°/270°` + portrait 2× HiDPI), DMC/DC6 (`4.0 W` idle) |
 | **External Display** | Type-C DP Alt Mode | ✅ `60–200 Hz` native Retina icon HiDPI (`kMaxBProg=512`, verified `2560×1440@60–200Hz` / `1920×1080@75Hz`), cold/warm dock boot, hot-plug, dual-display DC9 sleep/wake |
 | **Sleep & Wake** | Intel S0 Deep Idle | ✅ `S0i2.1 + DC9 + GFX0/TDM0 D3hot`, `~1.0 W` sleep (`< 2%/h`, `SLP_S0 99.5%–99.98%` incl. TB4 hot-unplug), lid sleep, `221 ms` wake, single-press power-button sleep & wake-debounce (`NTIR`) |
-| **Sensors & Touch** | `BMI323` / `CM3218` / `GXTP7386` | ✅ Auto-rotation + native macOS Auto-Brightness (`v5` tunable `als_min_lux=2` floor prevents blackout); 10-point touch + 4096-level stylus (iPad 1-finger scroll + 2–5 finger gestures); [`MegaBookSensors.app`](kexts-and-tools/tools/MegaBookSensors.app) |
+| **Sensors & Touch** | `BMI323` / `CM3218` / `GXTP7386` | ✅ Auto-rotation + native macOS Auto-Brightness (`v6` tunable `als_scale=3` / `als_min_lux=2` / `als_max_lux=600` clamp prevents blackout); 10-point touch + 4096-level stylus (iPad 1-finger scroll + 2–5 finger gestures); [`MegaBookSensors.app`](kexts-and-tools/tools/MegaBookSensors.app) |
 | **Audio** | Intel LNL + Realtek ALC897 | ✅ Quad speakers + internal mic (Layout `26` factory APO EQ + anti-pop EAPD & S0ix `Idle`/`Active` wake restore + `-s0ixd3` boot-race `D3hot → D0` rescue) |
 | **Keyboard / Trackpad** | Magnetic USB Keyboard (`0x1c4f:0x0086`) | ✅ `VoodooUSBPTP v2.0.0` 4-finger gestures + top-row media keys + side volume keys (direct `IOUSBHostInterface` attach) |
 | **Wi-Fi & Bluetooth** | Intel Wi-Fi 7 BE200 | ✅ Native macOS Wi-Fi menu (5GHz 867 Mbps) + Bluetooth `2.4.0` working |

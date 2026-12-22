@@ -15,7 +15,7 @@
 | **整机机型** | H3C MegaBook 14（`SU V2.0`，Insyde BIOS `V500R001B01D019`） |
 | **处理器 / 内存** | Intel Core Ultra 5 228V（Lunar Lake `0xBD`，4P+4LP-E）/ 32 GB LPDDR5X-8533 |
 | **系统与引导** | macOS 26.7.3 Tahoe（`Darwin 25.6.0`）· OpenCore `1.0.9`（RELEASE） · SMBIOS `MacBookPro16,2` |
-| **驱动版本** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB`（`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`）· `HybridPM` `0.1.10` · `AppleALC` `1.9.9`（`bf1d168`）+ `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v5` · `LnlI2CTouch` `v5.1` · `OpenUSB4` `0.8.0` · `S0ixStandby` `0.6.22` |
+| **驱动版本** | `IntelXe` / `NMXAccel` `0.1.7` · `IntelXeFB`（`d28bed6` / `bafb99f` `kMaxBProg=512` + `rotate v8`）· `HybridPM` `0.1.10` · `AppleALC` `1.9.9`（`bf1d168`）+ `SimpleHDA` `1.0.2` · `VoodooUSBPTP` `2.0.0` · `LnlI2CSensors` `v6` · `LnlI2CTouch` `v5.1` · `OpenUSB4` `0.8.0` · `S0ixStandby` `0.6.22` |
 
 ## 2. 硬件支持与已实现功能
 
@@ -26,7 +26,7 @@
 | **内建 OLED 屏幕** | 14" `2880×1800 @ 120Hz` | ✅ `120/60 Hz` HiDPI、原生 `AppleBacklightDisplay` 线性背光与休眠亮度 100% 恢复（`dsyp`）、`0°/90°/180°/270°` 四向旋转（含竖屏 2× HiDPI）、DMC/DC6 省电（静屏 `4.0 W`） |
 | **Type-C 外接显示** | DP Alt Mode | ✅ `60–200 Hz` 原生 Retina 图标 HiDPI 外接输出（`kMaxBProg=512`，实测 `2560×1440@60–200Hz` 5 格 / `1920×1080@75Hz` 4 格）、带坞冷/热启、热插拔与双屏休眠唤醒 |
 | **睡眠唤醒** | Intel S0 Deep Idle | ✅ `S0i2.1 + DC9 + GFX0/TDM0 D3hot`，纯睡眠 `~1.0 W`（`< 2%/h`，含雷电热拔出 `SLP_S0 99.5%–99.98%`）、合盖休眠、开盖 `221 ms` 秒醒、电源键短按一键睡眠与唤醒防复睡（`NTIR`） |
-| **传感器与触摸屏** | `BMI323` / `CM3218` / `GXTP7386` | ✅ 重力自动旋转 + 原生「自动调节亮度」（`v5` 含可调 `als_min_lux=2` 防暗室黑屏）；10 点触控 + 4096 级主动笔（iPad 单指惯性滚动 + 原生 2–5 指手势）；配菜单栏 `MegaBookSensors.app` |
+| **传感器与触摸屏** | `BMI323` / `CM3218` / `GXTP7386` | ✅ 重力自动旋转 + 原生「自动调节亮度」（`v6` 含可调 `als_scale=3` / `als_min_lux=2` / `als_max_lux=600` 防强/暗光黑屏）；10 点触控 + 4096 级主动笔（iPad 单指惯性滚动 + 原生 2–5 指手势）；配菜单栏 `MegaBookSensors.app` |
 | **声卡与麦克风** | Intel LNL + Realtek ALC897 | ✅ 四扬声器 + 内置麦（Layout `26` 原厂 EQ + 防爆音 EAPD 时序与 S0ix `Idle`/`Active` 唤醒恢复 + 根治 `-s0ixd3` 开机 `D3hot → D0` 竞态） |
 | **键盘与触控板** | 原装磁吸键盘（`0x1c4f:0x0086`） | ✅ `VoodooUSBPTP v2.0.0` 四指手势 + 顶排功能键 + 侧边物理音量键（直连 USB 接口避免重连掉触控板） |
 | **无线与蓝牙** | Intel Wi-Fi 7 BE200 | ✅ 原生菜单 Wi-Fi（5GHz 867 Mbps）+ 蓝牙 `2.4.0` 正常使用 |
